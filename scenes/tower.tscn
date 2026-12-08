@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://7xejmirttuyy"]
+
+[ext_resource type="Script" uid="uid://coqeiv1wk617a" path="res://scripts/tower.gd" id="1_xu83y"]
+
+[node name="MangoTower" type="Node2D" unique_id=802314948]
+script = ExtResource("1_xu83y")

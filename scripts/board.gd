@@ -1,6 +1,10 @@
 class_name GameBoard
 extends Node2D
 
+@onready var towers_root: Node2D = $Towers
+
+const TOWER_SCENE: PackedScene = preload("res://scenes/tower.tscn")
+
 const ROW_COUNT: int = 3
 const COLUMN_COUNT: int = 5
 
@@ -8,6 +12,9 @@ const FIRST_SLOT_CENTER: Vector2 = Vector2(340.0, 205.0)
 const SLOT_STEP: Vector2 = Vector2(120.0, 150.0)
 const SLOT_SIZE: Vector2 = Vector2(94.0, 94.0)
 const INVALID_SLOT: Vector2i = Vector2i(-1, -1)
+
+var towers_by_slot: Dictionary = {}
+
 
 func slot_center(slot: Vector2i) -> Vector2:
 	return FIRST_SLOT_CENTER + Vector2(
@@ -86,3 +93,18 @@ func _draw() -> void:
 			)
 			draw_rect(slot_rect, Color("#244440"))
 			draw_rect(slot_rect, Color("#5a8173"), false, 3.0)
+
+func has_tower(slot: Vector2i) -> bool:
+	return towers_by_slot.has(slot)
+
+func place_tower(slot: Vector2i) -> bool:
+	if not is_valid_slot(slot) or has_tower(slot):
+		return false
+	
+	var tower: MangoTower = TOWER_SCENE.instantiate() as MangoTower
+	towers_root.add_child(tower)
+	
+	tower.grid_slot = slot
+	tower.position = slot_center(slot)
+	towers_by_slot[slot] = tower
+	return true 
