@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ckaeyjuah4207"]
+
+[ext_resource type="Script" uid="uid://bo2c3e2bxp1i4" path="res://scripts/projectile.gd" id="1_c8fcr"]
+
+[node name="JuiceProjectile" type="Node2D" unique_id=348532314]
+script = ExtResource("1_c8fcr")

@@ -10,10 +10,13 @@ enum PreviewKind { NONE, VALID, MERGE, INVALID }
 
 @onready var towers_root: Node2D = $Towers
 @onready var pests_root: Node2D = $Pests
+@onready var projectiles_root: Node2D = $Projectiles
 @onready var effects_root: Node2D = $Effects
 
 const TOWER_SCENE: PackedScene = preload("res://scenes/tower.tscn")
 const PEST_SCENE: PackedScene = preload("res://scenes/pests.tscn")
+const PROJECTILE_SCENE: PackedScene = preload("res://scenes/projectile.tscn")
+const MAX_PROJECTILE_POOL: int = 48
 const PEST_SPAWN_X: float = 1200.0
 
 const ROW_COUNT: int = 3
@@ -26,6 +29,8 @@ const INVALID_SLOT: Vector2i = Vector2i(-1, -1)
 
 var towers_by_slot: Dictionary = {}
 var active_pests: Array[Pest] = []
+var active_projectiles: Array[JuiceProjectile] = []
+var projectile_pool: Array[JuiceProjectile] = []
 var placement_active: bool = false
 var preview_slot: Vector2i = INVALID_SLOT
 var drag_active: bool = false
@@ -276,3 +281,76 @@ func _on_pest_defeated(pest: Pest, reward: int) -> void:
 func _on_pest_escaped(pest: Pest) -> void:
 	active_pests.erase(pest)
 	pest_escaped.emit(pest.lane)
+
+func _physics_process(delta: float) -> void:
+	for value in towers_by_slot.values():
+		var tower: MangoTower = value as MangoTower
+		tower.advance_cooldown(delta)
+		
+		if not tower.ready_to_fire():
+			continue
+		
+		var target: Pest = find_target(
+			tower.grid_slot.y,
+			tower.position.x,
+			float(tower.data()["range"])
+		)
+		
+		if target != null:
+			tower.record_shot()
+			fire_projectile(tower)
+	
+	for value in active_projectiles.duplicate():
+		var projectile: JuiceProjectile = value as JuiceProjectile
+		projectile.position.x += JuiceProjectile.SPEED * delta
+		
+		if projectile.position.x >= 1280.0:
+			_recycle_projectile(projectile)
+
+func find_target(
+	lane: int,
+	tower_x: float,
+	attack_range: float
+) -> Pest:
+	var chosen: Pest = null
+	
+	for pest in active_pests:
+		if not pest.alive or pest.lane != lane:
+			continue
+		
+		var distance_ahead: float = pest.position.x - tower_x
+		
+		if distance_ahead <= 30.0 or distance_ahead > attack_range:
+			continue
+		
+		if chosen == null or pest.position.x < chosen.position.x:
+			chosen = pest
+	return chosen
+
+func fire_projectile(tower: MangoTower) -> void:
+	var projectile: JuiceProjectile
+	
+	if projectile_pool.is_empty():
+		projectile = PROJECTILE_SCENE.instantiate() as JuiceProjectile
+		projectiles_root.add_child(projectile)
+	else:
+		projectile = projectile_pool.pop_back()
+	
+	projectile.launch(
+		tower.position + Vector2(38.0, -6.0),
+		tower.grid_slot.y,
+		tower.data()
+	)
+	active_projectiles.append(projectile)
+
+func _recycle_projectile(projectile: JuiceProjectile) -> void:
+	if not projectile.active:
+		return
+	
+	active_projectiles.erase(projectile)
+	projectile.park()
+	
+	if projectile_pool.size() < MAX_PROJECTILE_POOL:
+		projectile_pool.append(projectile)
+	else:
+		projectile.queue_free()

@@ -31,6 +31,7 @@ const TIER_DATA: Array[Dictionary] = [
 
 var grid_slot: Vector2i = Vector2i(-1, -1)
 var tier: int = 0
+var fire_cooldown: float = 0.0
 var flash_amount: float = 0.0:
 	set(value):
 		flash_amount = value
@@ -127,3 +128,12 @@ static func describe_tier(tier_index: int) -> String:
 		text += ", %dpx splash" % int(d["splash_radius"])
 	
 	return text
+
+func advance_cooldown(delta: float) -> void:
+	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+
+func ready_to_fire() -> bool:
+	return fire_cooldown <= 0.0
+
+func record_shot() -> void:
+	fire_cooldown = float(data()["fire_interval"])
