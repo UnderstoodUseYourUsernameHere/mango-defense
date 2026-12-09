@@ -93,10 +93,15 @@ func _set_mode(new_mode: Mode) -> void:
 	_update_previews(get_global_mouse_position())
 
 func _update_previews(mouse_position: Vector2) -> void:
-	if mode == Mode.PLACING:
-		board.set_placement_preview(true, board.slot_at_world_position(mouse_position))
-	else:
-		board.set_placement_preview(false)
+	var hovered: Vector2i = board.slot_at_world_position(mouse_position)
+	
+	match mode:
+		Mode.PLACING:
+			board.set_preview(hovered, true)
+		Mode.DRAGGING:
+			board.set_preview(hovered, false, dragged_tower.tier, drag_from_slot)
+		_:
+			board.clear_preview()
 	
 
 func _on_buy_button_pressed() -> void:

@@ -4,6 +4,7 @@ extends Node2D
 signal tower_merged(tower: MangoTower)
 
 enum DropResult { MOVED, MERGED, RETURNED, TIER_MISMATCH, MAX_TIER }
+enum PreviewKind { NONE, VALID, MERGE, INVALID }
 
 @onready var towers_root: Node2D = $Towers
 
@@ -20,6 +21,9 @@ const INVALID_SLOT: Vector2i = Vector2i(-1, -1)
 var towers_by_slot: Dictionary = {}
 var placement_active: bool = false
 var preview_slot: Vector2i = INVALID_SLOT
+var drag_active: bool = false
+var drag_tier: int = -1
+var drag_origin: Vector2i = INVALID_SLOT
 
 
 func slot_center(slot: Vector2i) -> Vector2:
@@ -100,26 +104,17 @@ func _draw() -> void:
 			draw_rect(slot_rect, Color("#244440"))
 			draw_rect(slot_rect, Color("#5a8173"), false, 3.0)
 			
-			if placement_active and slot == preview_slot:
-				if has_tower(slot):
-					draw_rect(
-						slot_rect.grow(5.0),
-						Color("#f17480"),
-						false,
-						4.0
-					)
-				else:
-					draw_rect(
-						slot_rect.grow(5.0),
-						Color("#cbef81"),
-						false,
-						4.0
-					)
-					draw_circle(
-						center,
-						35.0,
-						Color(0.72, 0.92, 0.40, 0.35)
-					)
+			if drag_active and slot == drag_origin and not has_tower(slot):
+				draw_arc(center, 35.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.22), 2.0)
+			match _preview_kind(slot):
+				PreviewKind.VALID:
+					draw_rect(slot_rect.grow(5.0), Color("#cbef81"), false, 4.0)
+					draw_circle(center, 35.0, Color(0.72, 0.92, 0.40, 0.35))
+				PreviewKind.MERGE:
+					draw_rect(slot_rect.grow(5.0), Color("#ffd75e"), false, 5.0)
+					draw_circle(center, 44.0, Color(1.0, 0.84, 0.35, 0.35))
+				PreviewKind.INVALID:
+					draw_rect(slot_rect.grow(5.0), Color("#f17480"), false, 4.0)
 
 func has_tower(slot: Vector2i) -> bool:
 	return towers_by_slot.has(slot)
@@ -133,16 +128,50 @@ func place_tower(slot: Vector2i) -> bool:
 	
 	return place_existing_tower(tower, slot)
 
-func set_placement_preview(
-	active: bool,
-	slot: Vector2i = INVALID_SLOT
+func set_preview(
+	slot: Vector2i,
+	placing: bool,
+	dragged_tier: int = -1,
+	origin: Vector2i = INVALID_SLOT
 ) -> void:
-	if placement_active == active and preview_slot == slot:
+	var dragging: bool = dragged_tier >= 0
+	
+	if (
+		preview_slot == slot
+		and placement_active == placing
+		and drag_active == dragging
+		and drag_tier == dragged_tier
+		and drag_origin == origin
+	):
 		return
 	
-	placement_active = active
 	preview_slot = slot
+	placement_active = placing
+	drag_active = dragging
+	drag_tier = dragged_tier
+	drag_origin = origin
 	queue_redraw()
+
+func clear_preview() -> void:
+	set_preview(INVALID_SLOT, false)
+
+func _preview_kind(slot: Vector2i) -> PreviewKind:
+	if slot != preview_slot:
+		return PreviewKind.NONE
+	
+	if placement_active:
+		return PreviewKind.INVALID if has_tower(slot) else PreviewKind.VALID
+	
+	if drag_active:
+		if not has_tower(slot):
+			return PreviewKind.VALID
+		
+		var target: MangoTower = get_tower(slot)
+		
+		if target.tier == drag_tier and drag_tier < MangoTower.MAX_TIER:
+			return PreviewKind.MERGE
+		return PreviewKind.INVALID
+	return PreviewKind.NONE
 
 func get_tower(slot: Vector2i) -> MangoTower:
 	return towers_by_slot.get(slot, null) as MangoTower
