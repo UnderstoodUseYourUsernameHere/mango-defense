@@ -14,6 +14,8 @@ const SLOT_SIZE: Vector2 = Vector2(94.0, 94.0)
 const INVALID_SLOT: Vector2i = Vector2i(-1, -1)
 
 var towers_by_slot: Dictionary = {}
+var placement_active: bool = false
+var preview_slot: Vector2i = INVALID_SLOT
 
 
 func slot_center(slot: Vector2i) -> Vector2:
@@ -93,6 +95,27 @@ func _draw() -> void:
 			)
 			draw_rect(slot_rect, Color("#244440"))
 			draw_rect(slot_rect, Color("#5a8173"), false, 3.0)
+			
+			if placement_active and slot == preview_slot:
+				if has_tower(slot):
+					draw_rect(
+						slot_rect.grow(5.0),
+						Color("#f17480"),
+						false,
+						4.0
+					)
+				else:
+					draw_rect(
+						slot_rect.grow(5.0),
+						Color("#cbef81"),
+						false,
+						4.0
+					)
+					draw_circle(
+						center,
+						35.0,
+						Color(0.72, 0.92, 0.40, 0.35)
+					)
 
 func has_tower(slot: Vector2i) -> bool:
 	return towers_by_slot.has(slot)
@@ -108,3 +131,14 @@ func place_tower(slot: Vector2i) -> bool:
 	tower.position = slot_center(slot)
 	towers_by_slot[slot] = tower
 	return true 
+
+func set_placement_preview(
+	active: bool,
+	slot: Vector2i = INVALID_SLOT
+) -> void:
+	if placement_active == active and preview_slot == slot:
+		return
+	
+	placement_active = active
+	preview_slot = slot
+	queue_redraw()

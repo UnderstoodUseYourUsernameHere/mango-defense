@@ -16,6 +16,16 @@ func _ready() -> void:
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var motion: InputEventMouseMotion = event
+		
+		if placing_mango:
+			board.set_placement_preview(
+				true,
+				board.slot_at_world_position(motion.position)
+			)
+		return
+	
 	if not event is InputEventMouseButton:
 		return
 	
@@ -26,6 +36,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	
 	if click.button_index == MOUSE_BUTTON_RIGHT and placing_mango:
 		placing_mango = false
+		board.set_placement_preview(false)
 		status_label.text = "Placement cancelled."
 		_refresh_hud()
 		return
@@ -41,6 +52,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	
 	juice -= BUY_COST
 	placing_mango = false
+	board.set_placement_preview(false)
 	status_label.text = "Planetd in lane %d, slot %d" % [
 		slot.y + 1,
 		slot.x + 1
@@ -49,6 +61,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_buy_button_pressed() -> void:
 	placing_mango = not placing_mango
+	
+	if placing_mango:
+		board.set_placement_preview(
+			true,
+			board.slot_at_world_position(get_global_mouse_position())
+		)
+	else:
+		board.set_placement_preview(false)
 	
 	if placing_mango:
 		status_label.text = "Click an empty square. Right click it to cancel!!!!!!"
