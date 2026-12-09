@@ -7,6 +7,7 @@ enum DropResult { MOVED, MERGED, RETURNED, TIER_MISMATCH, MAX_TIER }
 enum PreviewKind { NONE, VALID, MERGE, INVALID }
 
 @onready var towers_root: Node2D = $Towers
+@onready var effects_root: Node2D = $Effects
 
 const TOWER_SCENE: PackedScene = preload("res://scenes/tower.tscn")
 
@@ -184,6 +185,7 @@ func pick_up_tower(slot: Vector2i) -> MangoTower:
 	
 	towers_by_slot.erase(slot)
 	tower.grid_slot = INVALID_SLOT
+	tower.cancel_pop()
 	return tower
 
 func place_existing_tower(tower: MangoTower, slot: Vector2i) -> bool:
@@ -228,4 +230,13 @@ func _return_home(tower: MangoTower, from_slot: Vector2i) -> void:
 func _merge_into(target: MangoTower, consumed: MangoTower) -> void:
 	target.set_tier(target.tier + 1)
 	consumed.queue_free()
+	target.play_merge_pop()
+	_spawn_merge_burst(target.position, target.data()["skin"], target.tier)
 	tower_merged.emit(target)
+
+func _spawn_merge_burst(at: Vector2, color: Color, tier: int) -> void:
+	var burst: MergeBurst = MergeBurst.new()
+	burst.color = color
+	burst.position = at
+	burst.scale = Vector2.ONE * (1.0 + 0.35 * float(tier))
+	effects_root.add_child(burst)

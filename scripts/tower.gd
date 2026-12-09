@@ -31,6 +31,12 @@ const TIER_DATA: Array[Dictionary] = [
 
 var grid_slot: Vector2i = Vector2i(-1, -1)
 var tier: int = 0
+var flash_amount: float = 0.0:
+	set(value):
+		flash_amount = value
+		queue_redraw()
+
+var _pop_tween: Tween = null
 
 func _draw() -> void:
 	var skin: Color = data()["skin"]
@@ -75,6 +81,8 @@ func _draw() -> void:
 	for i in range(tier + 1):
 		var pip_x: float = (float(i) - float(tier) * 0.5) * 12.0
 		draw_circle(Vector2(pip_x, 41.0), 3.5, Color("#fff4c9"))
+	if flash_amount > 0.0:
+		draw_circle(Vector2.ZERO, 36.0, Color(1.0, 1.0, 1.0, flash_amount * 0.85))
 
 func data() -> Dictionary:
 	return TIER_DATA[tier]
@@ -93,3 +101,21 @@ func can_merge_with(other: MangoTower) -> bool:
 		and other.tier == tier
 		and tier < MAX_TIER
 	)
+
+func play_merge_pop() -> void:
+	cancel_pop()
+	scale = Vector2(1.45, 0.6)
+	flash_amount = 1.0
+	
+	_pop_tween = create_tween()
+	_pop_tween.tween_property(self, "scale", Vector2(0.88, 1.18), 0.08)
+	_pop_tween.tween_property(self, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_pop_tween.parallel().tween_property(self, "flash_amount", 0.0, 0.3)
+
+func cancel_pop() -> void:
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	
+	_pop_tween = null
+	scale = Vector2.ONE
+	flash_amount = 0.0
