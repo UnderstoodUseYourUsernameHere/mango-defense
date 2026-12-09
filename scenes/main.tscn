@@ -7,6 +7,7 @@
 script = ExtResource("1_0wfyh")
 
 [node name="Board" type="Node2D" parent="." unique_id=1585998792]
+unique_name_in_owner = true
 script = ExtResource("1_o5qli")
 
 [node name="Towers" type="Node2D" parent="Board" unique_id=81738020]
@@ -34,6 +35,7 @@ offset_left = 965.0
 offset_top = 24.0
 offset_right = 1235.0
 offset_bottom = 86.0
+focus_mode = 0
 theme_override_font_sizes/font_size = 20
 text = "BUY MANGO - 20 JUICE"
 
