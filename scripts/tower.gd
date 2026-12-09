@@ -119,3 +119,11 @@ func cancel_pop() -> void:
 	_pop_tween = null
 	scale = Vector2.ONE
 	flash_amount = 0.0
+
+static func describe_tier(tier_index: int) -> String:
+	var d: Dictionary = TIER_DATA[tier_index]
+	var text: String = "%s: %d dmg / %.1fs" % [d["name"], d["damage"], d["fire_interval"]]
+	if d["splash_radius"] > 0.0:
+		text += ", %dpx splash" % int(d["splash_radius"])
+	
+	return text

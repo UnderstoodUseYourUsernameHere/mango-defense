@@ -6,6 +6,7 @@ enum Mode { IDLE, PLACING, DRAGGING }
 @onready var juice_label: Label = $HUD/JuiceLabel
 @onready var buy_button: Button = $HUD/BuyButton
 @onready var status_label: Label = $HUD/StatusLabel
+@onready var info_label: Label = $HUD/InfoLabel
 
 const BUY_COST: int = 20
 const STARTING_JUICE: int = 60
@@ -103,6 +104,8 @@ func _update_previews(mouse_position: Vector2) -> void:
 		_:
 			board.clear_preview()
 	
+	_update_info(hovered)
+	
 
 func _on_buy_button_pressed() -> void:
 	if mode == Mode.DRAGGING:
@@ -176,3 +179,17 @@ func _drop_message(result: GameBoard.DropResult, slot: Vector2i) -> String:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.DRAGGING:
 		_finish_drag(GameBoard.INVALID_SLOT)
+
+func _update_info(hovered_slot: Vector2i) -> void:
+	var hovered: MangoTower = board.get_tower(hovered_slot)
+	
+	match mode:
+		Mode.DRAGGING:
+			if dragged_tower.can_merge_with(hovered):
+				info_label.text = "MERGE -> " + MangoTower.describe_tier(hovered.tier + 1)
+			else:
+				info_label.text = "Holding " + MangoTower.describe_tier(dragged_tower.tier)
+		Mode.IDLE:
+			info_label.text = MangoTower.describe_tier(hovered.tier) if hovered != null else ""
+		_:
+			info_label.text = ""
