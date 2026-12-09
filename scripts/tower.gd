@@ -1,16 +1,31 @@
 class_name MangoTower
 extends Node2D
 
+const MAX_TIER: int = 2
+const TIER_DATA: Array[Dictionary] = [
+	{
+		"name": "Green",
+		"skin": Color("#86ba4e"),
+		"damage": 10,
+		"fire_interval": 0.9,
+		"range": 600.,
+		"splash_radius": 0.0,
+	},
+	{
+		"name": "Ripe",
+		"skin": Color("#ffdb67"), ##  I mightve searched for somethigg that was 67, i am sorry.
+		"damage": 60,
+		"fire_interval": 1.1,
+		"range": 800.0,
+		"splash_radius": 70.0,
+	},
+]
+
 var grid_slot: Vector2i = Vector2i(-1, -1)
 var tier: int = 0
 
 func _draw() -> void:
-	var skin: Color = Color("#86ba4e")
-	
-	if tier == 1:
-		skin = Color("#f2af43")
-	elif tier == 2:
-		skin = Color("#ffdb67")
+	var skin: Color = data()["skin"]
 	
 	draw_circle(Vector2(3.0, 5.0), 38.0, Color("#0c2025"))
 	draw_circle(Vector2.ZERO, 35.0, skin)
@@ -40,7 +55,7 @@ func _draw() -> void:
 		2.0
 	)
 	
-	if tier == 2:
+	if tier == MAX_TIER:
 		draw_circle(
 			Vector2.ZERO,
 			39.0,
@@ -48,3 +63,25 @@ func _draw() -> void:
 			false,
 			3.0
 		)
+	
+	for i in range(tier + 1):
+		var pip_x: float = (float(i) - float(tier) * 0.5) * 12.0
+		draw_circle(Vector2(pip_x, 41.0), 3.5, Color("#fff4c9"))
+
+func data() -> Dictionary:
+	return TIER_DATA[tier]
+
+func tier_name() -> String:
+	return data()["name"]
+
+func set_tier(new_tier: int) -> void:
+	tier = clampi(new_tier, 0, MAX_TIER)
+	queue_redraw()
+
+func can_merge_with(other: MangoTower) -> bool:
+	return (
+		other != null
+		and other != self
+		and other.tier == tier
+		and tier < MAX_TIER
+	)
