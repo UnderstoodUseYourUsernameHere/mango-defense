@@ -1,6 +1,10 @@
 class_name GameBoard
 extends Node2D
 
+signal tower_merged(tower: MangoTower)
+
+enum DropResult { MOVED, MERGED, RETURNED, TIER_MISMATCH, MAX_TIER }
+
 @onready var towers_root: Node2D = $Towers
 
 const TOWER_SCENE: PackedScene = preload("res://scenes/tower.tscn")
@@ -127,10 +131,7 @@ func place_tower(slot: Vector2i) -> bool:
 	var tower: MangoTower = TOWER_SCENE.instantiate() as MangoTower
 	towers_root.add_child(tower)
 	
-	tower.grid_slot = slot
-	tower.position = slot_center(slot)
-	towers_by_slot[slot] = tower
-	return true 
+	return place_existing_tower(tower, slot)
 
 func set_placement_preview(
 	active: bool,
@@ -142,3 +143,60 @@ func set_placement_preview(
 	placement_active = active
 	preview_slot = slot
 	queue_redraw()
+
+func get_tower(slot: Vector2i) -> MangoTower:
+	return towers_by_slot.get(slot, null) as MangoTower
+
+func pick_up_tower(slot: Vector2i) -> MangoTower:
+	var tower: MangoTower = get_tower(slot)
+	
+	if tower == null:
+		return null
+	
+	towers_by_slot.erase(slot)
+	tower.grid_slot = INVALID_SLOT
+	return tower
+
+func place_existing_tower(tower: MangoTower, slot: Vector2i) -> bool:
+	if tower == null or not is_valid_slot(slot) or has_tower(slot):
+		return false
+	
+	towers_by_slot[slot] = tower
+	tower.grid_slot = slot
+	tower.position = slot_center(slot)
+	tower.scale = Vector2.ONE
+	tower.z_index = 0
+	return true
+
+func resolve_drop(
+	tower: MangoTower,
+	from_slot: Vector2i,
+	to_slot: Vector2i
+) -> DropResult:
+	if is_valid_slot(to_slot) and to_slot != from_slot:
+		if not has_tower(to_slot):
+			place_existing_tower(tower, to_slot)
+			return DropResult.MOVED
+		
+		var target: MangoTower = get_tower(to_slot)
+		
+		if tower.can_merge_with(target):
+			_merge_into(target, tower)
+			return DropResult.MERGED
+		_return_home(tower, from_slot)
+		
+		if target.tier == tower.tier:
+			return DropResult.MAX_TIER
+		return DropResult.TIER_MISMATCH
+	
+	_return_home(tower, from_slot)
+	return DropResult.RETURNED
+
+func _return_home(tower: MangoTower, from_slot: Vector2i) -> void:
+	if not place_existing_tower(tower, from_slot):
+		push_error("Could not return tower to %s; slot was taken" % from_slot)
+
+func _merge_into(target: MangoTower, consumed: MangoTower) -> void:
+	target.set_tier(target.tier + 1)
+	consumed.queue_free()
+	tower_merged.emit(target)

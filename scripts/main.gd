@@ -10,9 +10,12 @@ enum Mode { IDLE, PLACING, DRAGGING }
 const BUY_COST: int = 20
 const STARTING_JUICE: int = 60
 const DEBUG_JUICE_GRANT: int = 100
+const DRAG_SCALE := 1.15
 
 var juice: int = STARTING_JUICE
 var mode: Mode = Mode.IDLE
+var dragged_tower: MangoTower = null
+var drag_from_slot: Vector2i = GameBoard.INVALID_SLOT
 
 func _ready() -> void:
 	buy_button.pressed.connect(_on_buy_button_pressed)
@@ -38,6 +41,8 @@ func _handle_key(key: InputEventKey) -> void:
 		_cancel_current_action()
 
 func _handle_motion(mouse_position: Vector2) -> void:
+	if mode == Mode.DRAGGING and dragged_tower != null:
+		dragged_tower.global_position = mouse_position
 	_update_previews(mouse_position)
 
 func _handle_mouse_button(click: InputEventMouseButton) -> void:
@@ -46,12 +51,17 @@ func _handle_mouse_button(click: InputEventMouseButton) -> void:
 			_cancel_current_action()
 		return
 	
-	if click.button_index != MOUSE_BUTTON_LEFT or not click.pressed:
+	if click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	
-	match mode:
-		Mode.PLACING:
-			_try_place(board.slot_at_world_position(click.position))
+	if click.pressed:
+		match mode:
+			Mode.PLACING:
+				_try_place(board.slot_at_world_position(click.position))
+			Mode.IDLE:
+				_try_start_drag(board.slot_at_world_position(click.position))
+	elif mode == Mode.DRAGGING:
+		_finish_drag(board.slot_at_world_position(click.position))
 
 func _try_place(slot: Vector2i) -> void:
 	if juice < BUY_COST:
@@ -75,6 +85,8 @@ func _cancel_current_action() -> void:
 			_set_mode(Mode.IDLE)
 			status_label.text = "Placement CANCELLED"
 			_refresh_hud()
+		Mode.DRAGGING:
+			_finish_drag(GameBoard.INVALID_SLOT)
 
 func _set_mode(new_mode: Mode) -> void:
 	mode = new_mode
@@ -88,6 +100,9 @@ func _update_previews(mouse_position: Vector2) -> void:
 	
 
 func _on_buy_button_pressed() -> void:
+	if mode == Mode.DRAGGING:
+		return
+	
 	if mode == Mode.PLACING:
 		_cancel_current_action()
 		return
@@ -107,4 +122,52 @@ func _refresh_hud() -> void:
 		buy_button.text = "CANCEL PLACEMENT!"
 	else:
 		buy_button.text = "BUY MANGO - %d JUICE" % BUY_COST
-	buy_button.disabled = juice < BUY_COST and mode != Mode.PLACING
+	buy_button.disabled = mode == Mode.DRAGGING or (juice < BUY_COST and mode != Mode.PLACING)
+
+func _try_start_drag(slot: Vector2i) -> void:
+	var tower: MangoTower = board.pick_up_tower(slot)
+	
+	if tower == null:
+		return
+	
+	dragged_tower = tower
+	drag_from_slot = slot
+	dragged_tower.z_index = 10
+	dragged_tower.scale = Vector2.ONE * DRAG_SCALE
+	dragged_tower.global_position = get_global_mouse_position()
+	
+	_set_mode(Mode.DRAGGING)
+	status_label.text = "Holding %s mango. EMPTY slot = move, matching mango = MERGE, got it?" % dragged_tower.tier_name()
+	_refresh_hud()
+
+func _finish_drag(target_slot: Vector2i) -> void:
+	if dragged_tower == null:
+		_set_mode(Mode.IDLE)
+		return
+	
+	var tower: MangoTower = dragged_tower
+	var from_slot: Vector2i = drag_from_slot
+	dragged_tower = null
+	drag_from_slot = GameBoard.INVALID_SLOT
+	
+	var result: GameBoard.DropResult = board.resolve_drop(tower, from_slot, target_slot)
+	_set_mode(Mode.IDLE)
+	status_label.text = _drop_message(result, target_slot)
+	_refresh_hud()
+
+func _drop_message(result: GameBoard.DropResult, slot: Vector2i) -> String:
+	match result:
+		GameBoard.DropResult.MOVED:
+			return "Moved to lane %d, slot %d" % [slot.y + 1, slot.x + 1]
+		GameBoard.DropResult.MERGED:
+			return "Merged into %s mango!" % board.get_tower(slot).tier_name()
+		GameBoard.DropResult.TIER_MISMATCH:
+			return "Only matching mangoes can merge, hombrero, RETURNED!"
+		GameBoard.DropResult.MAX_TIER:
+			return "Youve reached the MAX TIER! There is NO HIGHER! RETURNED!"
+		_:
+			return "Returned an... Huh, just... returned to the slot."
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.DRAGGING:
+		_finish_drag(GameBoard.INVALID_SLOT)

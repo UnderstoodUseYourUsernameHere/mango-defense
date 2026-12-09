@@ -13,12 +13,20 @@ const TIER_DATA: Array[Dictionary] = [
 	},
 	{
 		"name": "Ripe",
+		"skin": Color("#f2af43"),
+		"damage": 26,
+		"fire_interval": 0.7,
+		"range": 700.0,
+		"splash_radius": 0.0,
+	},
+	{
+		"name": "Golden",
 		"skin": Color("#ffdb67"), ##  I mightve searched for somethigg that was 67, i am sorry.
 		"damage": 60,
 		"fire_interval": 1.1,
-		"range": 800.0,
-		"splash_radius": 70.0,
-	},
+		"range:": 800.0,
+		"splash_radius": 70.0
+	}
 ]
 
 var grid_slot: Vector2i = Vector2i(-1, -1)
