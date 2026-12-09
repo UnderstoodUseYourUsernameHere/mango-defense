@@ -12,6 +12,8 @@ script = ExtResource("1_o5qli")
 
 [node name="Towers" type="Node2D" parent="Board" unique_id=81738020]
 
+[node name="Pests" type="Node2D" parent="Board" unique_id=1080657760]
+
 [node name="Effects" type="Node2D" parent="Board" unique_id=1876711999]
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=929810476]

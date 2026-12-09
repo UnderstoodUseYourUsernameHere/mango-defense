@@ -2,14 +2,19 @@ class_name GameBoard
 extends Node2D
 
 signal tower_merged(tower: MangoTower)
+signal pest_defeated(reward: int, lane: int)
+signal pest_escaped(lane: int)
 
 enum DropResult { MOVED, MERGED, RETURNED, TIER_MISMATCH, MAX_TIER }
 enum PreviewKind { NONE, VALID, MERGE, INVALID }
 
 @onready var towers_root: Node2D = $Towers
+@onready var pests_root: Node2D = $Pests
 @onready var effects_root: Node2D = $Effects
 
 const TOWER_SCENE: PackedScene = preload("res://scenes/tower.tscn")
+const PEST_SCENE: PackedScene = preload("res://scenes/pests.tscn")
+const PEST_SPAWN_X: float = 1200.0
 
 const ROW_COUNT: int = 3
 const COLUMN_COUNT: int = 5
@@ -20,6 +25,7 @@ const SLOT_SIZE: Vector2 = Vector2(94.0, 94.0)
 const INVALID_SLOT: Vector2i = Vector2i(-1, -1)
 
 var towers_by_slot: Dictionary = {}
+var active_pests: Array[Pest] = []
 var placement_active: bool = false
 var preview_slot: Vector2i = INVALID_SLOT
 var drag_active: bool = false
@@ -240,3 +246,33 @@ func _spawn_merge_burst(at: Vector2, color: Color, tier: int) -> void:
 	burst.position = at
 	burst.scale = Vector2.ONE * (1.0 + 0.35 * float(tier))
 	effects_root.add_child(burst)
+
+func spawn_pest(
+	lane: int,
+	kind: Pest.Kind = Pest.Kind.NORMAL,
+) -> Pest:
+	if lane < 0 or lane >= ROW_COUNT:
+		push_error("Tried to spawn a pest in an invalid lane %d!" % lane)
+		return null
+	
+	var pest: Pest = PEST_SCENE.instantiate() as Pest
+	pest.configure(kind, lane)
+	pest.position =Vector2(
+		PEST_SPAWN_X,
+		FIRST_SLOT_CENTER.y + float(lane) * SLOT_STEP.y
+	)
+	
+	pest.defeated.connect(_on_pest_defeated)
+	pest.escaped.connect(_on_pest_escaped)
+	
+	pests_root.add_child(pest)
+	active_pests.append(pest)
+	return pest
+
+func _on_pest_defeated(pest: Pest, reward: int) -> void:
+	active_pests.erase(pest)
+	pest_defeated.emit(reward, pest.lane)
+
+func _on_pest_escaped(pest: Pest) -> void:
+	active_pests.erase(pest)
+	pest_escaped.emit(pest.lane)

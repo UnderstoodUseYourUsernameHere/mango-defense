@@ -20,6 +20,7 @@ var drag_from_slot: Vector2i = GameBoard.INVALID_SLOT
 
 func _ready() -> void:
 	buy_button.pressed.connect(_on_buy_button_pressed)
+	board.pest_escaped.connect(_on_pest_escaped)
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -33,6 +34,29 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _handle_key(key: InputEventKey) -> void:
 	if not key.pressed or key.echo:
+		return
+	
+	if OS.is_debug_build() and key.keycode in [KEY_U, KEY_I, KEY_0]:
+		var lane: int = 0
+		
+		match key.keycode:
+			KEY_I:
+				lane = 1
+			KEY_O:
+				lane = 2
+		
+		var kind: Pest.Kind = Pest.Kind.NORMAL
+		
+		if key.ctrl_pressed:
+			kind = Pest.Kind.TANK
+		elif key.shift_pressed:
+			kind = Pest.Kind.FAST
+		
+		board.spawn_pest(lane, kind)
+		status_label.text = "[DEBUG] %s spawned in lane %d" % [
+			Pest.KIND_DATA[kind]["name"],
+			lane + 1
+		]
 		return
 	
 	if key.keycode == KEY_J and OS.is_debug_build():
@@ -210,3 +234,6 @@ func _input(event: InputEvent) -> void:
 		elif click.button_index == MOUSE_BUTTON_RIGHT and click.pressed:
 			_cancel_current_action()
 			get_viewport().set_input_as_handled()
+
+func _on_pest_escaped(lane: int) -> void:
+	status_label.text = "Pest escaped through lane %d. Tank damage comes next milestone!!!!!!!!!" % [lane + 1]
