@@ -26,7 +26,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		_handle_key(event as InputEventKey)
 	elif event is InputEventMouseMotion:
-		_handle_motion((event as InputEventMouseMotion).position)
+		if mode != Mode.DRAGGING:
+			_handle_motion((event as InputEventMouseMotion).position)
 	elif event is InputEventMouseButton:
 		_handle_mouse_button(event as InputEventMouseButton)
 
@@ -58,11 +59,9 @@ func _handle_mouse_button(click: InputEventMouseButton) -> void:
 	if click.pressed:
 		match mode:
 			Mode.PLACING:
-				_try_place(board.slot_at_world_position(click.position))
+				_try_place(board.slot_at_world_position(get_global_mouse_position()))
 			Mode.IDLE:
-				_try_start_drag(board.slot_at_world_position(click.position))
-	elif mode == Mode.DRAGGING:
-		_finish_drag(board.slot_at_world_position(click.position))
+				_try_start_drag(board.slot_at_world_position(get_global_mouse_position()))
 
 func _try_place(slot: Vector2i) -> void:
 	if juice < BUY_COST:
@@ -193,3 +192,21 @@ func _update_info(hovered_slot: Vector2i) -> void:
 			info_label.text = MangoTower.describe_tier(hovered.tier) if hovered != null else ""
 		_:
 			info_label.text = ""
+
+func _input(event: InputEvent) -> void:
+	if mode != Mode.DRAGGING:
+		return
+	
+	if event is InputEventMouseMotion:
+		_handle_motion(get_global_mouse_position())
+	elif event is InputEventMouseButton:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		
+		if click.button_index == MOUSE_BUTTON_LEFT and not click.pressed:
+			_finish_drag(
+				board.slot_at_world_position(get_global_mouse_position())
+			)
+			get_viewport().set_input_as_handled()
+		elif click.button_index == MOUSE_BUTTON_RIGHT and click.pressed:
+			_cancel_current_action()
+			get_viewport().set_input_as_handled()

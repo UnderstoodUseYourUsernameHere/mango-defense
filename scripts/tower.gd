@@ -8,7 +8,7 @@ const TIER_DATA: Array[Dictionary] = [
 		"skin": Color("#86ba4e"),
 		"damage": 10,
 		"fire_interval": 0.9,
-		"range": 600.,
+		"range": 600.0,
 		"splash_radius": 0.0,
 	},
 	{
@@ -24,7 +24,7 @@ const TIER_DATA: Array[Dictionary] = [
 		"skin": Color("#ffdb67"), ##  I mightve searched for somethigg that was 67, i am sorry.
 		"damage": 60,
 		"fire_interval": 1.1,
-		"range:": 800.0,
+		"range": 800.0,
 		"splash_radius": 70.0
 	}
 ]
