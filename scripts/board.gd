@@ -36,6 +36,7 @@ var preview_slot: Vector2i = INVALID_SLOT
 var drag_active: bool = false
 var drag_tier: int = -1
 var drag_origin: Vector2i = INVALID_SLOT
+var inspected_slot: Vector2i = INVALID_SLOT
 
 
 func slot_center(slot: Vector2i) -> Vector2:
@@ -127,6 +128,33 @@ func _draw() -> void:
 					draw_circle(center, 44.0, Color(1.0, 0.84, 0.35, 0.35))
 				PreviewKind.INVALID:
 					draw_rect(slot_rect.grow(5.0), Color("#f17480"), false, 4.0)
+	
+	if is_valid_slot(inspected_slot):
+		var inspected: MangoTower = get_tower(inspected_slot)
+		
+		if inspected != null:
+			var origin: Vector2 = slot_center(inspected_slot)
+			var rail_start: float = origin.x + 38.0
+			var rail_end: float = minf(
+				1235.0,
+				origin.x + float(inspected.data()["range"])
+			)
+			
+			draw_rect(
+				Rect2(
+					rail_start,
+					origin.y - 9.0,
+					maxf(0.0, rail_end - rail_start),
+					18.0
+				),
+				Color(1.0, 0.83, 0.37, 0.12)
+			)
+			draw_line(
+				Vector2(rail_start, origin.y),
+				Vector2(rail_end, origin.y),
+				Color(1.0, 0.86, 0.44, 0.58),
+				2.0
+			)
 
 func has_tower(slot: Vector2i) -> bool:
 	return towers_by_slot.has(slot)
@@ -433,3 +461,10 @@ func _spawn_combat_burst(
 	burst.color = color
 	burst.scale = Vector2.ONE * size
 	effects_root.add_child(burst)
+
+func set_inspection(slot: Vector2i) -> void:
+	if inspected_slot == slot:
+		return
+	
+	inspected_slot = slot
+	queue_redraw()

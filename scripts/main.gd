@@ -130,6 +130,10 @@ func _update_previews(mouse_position: Vector2) -> void:
 	
 	_update_info(hovered)
 	
+	if mode == Mode.IDLE and board.has_tower(hovered):
+		board.set_inspection(hovered)
+	else:
+		board.set_inspection(GameBoard.INVALID_SLOT)
 
 func _on_buy_button_pressed() -> void:
 	if mode == Mode.DRAGGING:

@@ -123,7 +123,12 @@ func cancel_pop() -> void:
 
 static func describe_tier(tier_index: int) -> String:
 	var d: Dictionary = TIER_DATA[tier_index]
-	var text: String = "%s: %d dmg / %.1fs" % [d["name"], d["damage"], d["fire_interval"]]
+	var text: String = "%s: %d dmg / %.1fs, %dpx range" % [
+		d["name"],
+		d["damage"],
+		d["fire_interval"],
+		int(d["range"])
+	]
 	if d["splash_radius"] > 0.0:
 		text += ", %dpx splash" % int(d["splash_radius"])
 	
