@@ -302,10 +302,29 @@ func _physics_process(delta: float) -> void:
 	
 	for value in active_projectiles.duplicate():
 		var projectile: JuiceProjectile = value as JuiceProjectile
-		projectile.position.x += JuiceProjectile.SPEED * delta
+		var old_x: float = projectile.position.x
+		var next_x: float = old_x + JuiceProjectile.SPEED * delta
 		
-		if projectile.position.x >= 1280.0:
+		var hit_pest: Pest = _find_projectile_hit(
+			projectile.lane,
+			old_x,
+			next_x,
+			projectile.position.y
+		)
+		
+		if hit_pest != null:
+			projectile.position.x = clampf(
+				hit_pest.position.x,
+				old_x,
+				next_x
+			)
+			_apply_projectile_hit(hit_pest, projectile)
 			_recycle_projectile(projectile)
+		else:
+			projectile.position.x = next_x
+			
+			if next_x >= 1280.0:
+				_recycle_projectile(projectile)
 
 func find_target(
 	lane: int,
@@ -354,3 +373,36 @@ func _recycle_projectile(projectile: JuiceProjectile) -> void:
 		projectile_pool.append(projectile)
 	else:
 		projectile.queue_free()
+
+func _find_projectile_hit(
+	lane: int,
+	start_x: float,
+	end_x: float,
+	projectile_y: float,
+) -> Pest:
+	var chosen: Pest = null
+	
+	for pest in active_pests:
+		if not pest.alive or pest.lane != lane:
+			continue
+		
+		var reach: float = pest.radius + JuiceProjectile.HIT_RADIUS
+		
+		if pest.position.x + reach < start_x:
+			continue
+		
+		if pest.position.x - reach > end_x:
+			continue
+		
+		if absf(pest.position.y - projectile_y) > reach:
+			continue
+		
+		if chosen == null or pest.position.x < chosen.position.x:
+			chosen = pest
+	return chosen
+
+func _apply_projectile_hit(
+	primary: Pest,
+	projectile: JuiceProjectile
+) -> void:
+	primary.take_damage(projectile.damage)

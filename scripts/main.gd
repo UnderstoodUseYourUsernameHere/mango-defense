@@ -21,6 +21,7 @@ var drag_from_slot: Vector2i = GameBoard.INVALID_SLOT
 func _ready() -> void:
 	buy_button.pressed.connect(_on_buy_button_pressed)
 	board.pest_escaped.connect(_on_pest_escaped)
+	board.pest_defeated.connect(_on_pest_defeated)
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -237,3 +238,8 @@ func _input(event: InputEvent) -> void:
 
 func _on_pest_escaped(lane: int) -> void:
 	status_label.text = "Pest escaped through lane %d. Tank damage comes next milestone!!!!!!!!!" % [lane + 1]
+
+func _on_pest_defeated(reward: int, lane: int) -> void:
+	juice += reward
+	status_label.text = "Pest juiced in lane %d! +%d juice" % [lane + 1, reward]
+	_refresh_hud()

@@ -42,6 +42,11 @@ var speed: float = 0.0
 var reward: int = 0
 var radius: float = 0.0
 var alive: bool = true
+var hit_flash: float = 0.0:
+	set(value):
+		hit_flash = value
+		queue_redraw()
+var _hit_tween: Tween = null
 
 func configure(pest_kind: Kind, lane_index: int) -> void:
 	kind = pest_kind
@@ -96,10 +101,17 @@ func _draw() -> void:
 	draw_circle(Vector2(-8.0, -5.0), 3.0, Color("#17252b"))
 	draw_circle(Vector2(-8.0, 6.0), 3.0, Color("#17252b"))
 	
+	if hit_flash > 0.0:
+		draw_circle(
+			Vector2.ZERO,
+			radius,
+			Color(1.0, 1.0, 1.0, hit_flash * 0.75)
+		)
+	
 	var bar_back: Rect2 = Rect2(
 		-24.0,
 		-radius - 17.0,
-		48.0,
+		48.0, 
 		6.0
 	)
 	draw_rect(bar_back, Color("#132126"))
@@ -115,3 +127,23 @@ func _draw() -> void:
 
 func body_color() -> Color:
 	return KIND_DATA[kind]["color"]
+
+func take_damage(amount: int) -> void:
+	if not alive or amount <= 0:
+		return
+	
+	health = maxi(0, health - amount)
+	queue_redraw()
+	
+	if health == 0:
+		alive = false
+		defeated.emit(self, reward)
+		queue_free()
+		return
+	
+	if _hit_tween != null and _hit_tween.is_valid():
+		_hit_tween.kill()
+	
+	hit_flash = 1.0
+	_hit_tween = create_tween()
+	_hit_tween.tween_property(self, "hit_flash", 0.0, 0.15)
