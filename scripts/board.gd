@@ -276,6 +276,7 @@ func spawn_pest(
 
 func _on_pest_defeated(pest: Pest, reward: int) -> void:
 	active_pests.erase(pest)
+	_spawn_combat_burst(pest.position, pest.body_color(), 0.65)
 	pest_defeated.emit(reward, pest.lane)
 
 func _on_pest_escaped(pest: Pest) -> void:
@@ -405,4 +406,30 @@ func _apply_projectile_hit(
 	primary: Pest,
 	projectile: JuiceProjectile
 ) -> void:
-	primary.take_damage(projectile.damage)
+	var impact_position: Vector2 = primary.position
+	
+	if projectile.splash_radius > 0.0:
+		var victims: Array[Pest] = active_pests.duplicate()
+		
+		for pest in victims:
+			if not pest.alive or pest.lane != projectile.lane:
+				continue
+			
+			if pest.position.distance_to(impact_position) <= projectile.splash_radius:
+				pest.take_damage(projectile.damage)
+	else:
+		primary.take_damage(projectile.damage)
+	
+	var burst_size: float = 0.45 if projectile.splash_radius > 0.0 else 0.22
+	_spawn_combat_burst(impact_position, projectile.tint, burst_size)
+
+func _spawn_combat_burst(
+	at: Vector2,
+	color: Color,
+	size: float
+) -> void:
+	var burst: MergeBurst = MergeBurst.new()
+	burst.position = at
+	burst.color = color
+	burst.scale = Vector2.ONE * size
+	effects_root.add_child(burst)
