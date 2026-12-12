@@ -37,6 +37,9 @@ var drag_active: bool = false
 var drag_tier: int = -1
 var drag_origin: Vector2i = INVALID_SLOT
 var inspected_slot: Vector2i = INVALID_SLOT
+var tank_health: int = 15
+var max_tank_health: int = 15
+var tank_hit_flash: float = 0.0
 
 
 func slot_center(slot: Vector2i) -> Vector2:
@@ -68,44 +71,129 @@ func slot_at_world_position(world_position: Vector2) -> Vector2i:
 				return slot
 	return INVALID_SLOT
 
+func _process(delta: float) -> void:
+	if tank_hit_flash <= 0.0:
+		return
+	
+	tank_hit_flash = maxf(0.0, tank_hit_flash - delta * 3.0)
+	queue_redraw()
+
 func _draw() -> void:
-	draw_rect(
-		Rect2(0.0, 0.0, 1280.0, 720.0),
-		Color("#111b23")
+	draw_rect(Rect2(0.0, 0.0, 1280.0, 720.0), Color("#101b22"))
+	draw_rect(Rect2(0.0, 0.0, 1280.0, 130.0), Color("#172930"))
+	draw_rect(Rect2(0.0, 588.0, 1280.0, 132.0), Color("#172930"))
+	draw_line(Vector2(0.0, 130.0), Vector2(1280.0, 130.0), Color("#41605b"), 2.0)
+	draw_line(Vector2(0.0, 588.0), Vector2(1280.0, 588.0), Color("#41605b"), 2.0)
+	
+	for dot_x in range(20, 1280, 40):
+		draw_circle(Vector2(float(dot_x), 119.0), 1.5, Color(1.0, 1.0, 1.0, 0.09))
+		draw_circle(Vector2(float(dot_x), 600.0), 1.5, Color(1.0, 1.0, 1.0, 0.09))
+	
+	var tank_frame: Rect2 = Rect2(78.0, 147.0, 136.0, 418.0)
+	var tank_inside: Rect2 = Rect2(91.0, 161.0, 110.0, 390.0)
+	var fraction: float = clampf(
+		float(tank_health) / float(max_tank_health),
+		0.0,
+		1.0
 	)
+	draw_rect(tank_frame, Color("#09181d"))
+	draw_rect(tank_inside, Color("#1a3335"))
+	
+	var fill_height: float = tank_inside.size.y * fraction
+	var fill_color: Color = Color("#60c782") if fraction > 0.33 else Color("#ed7970")
 	draw_rect(
-		Rect2(82.0, 139.0, 128.0, 429.0),
-		Color("#234346")
+		Rect2(
+			tank_inside.position.x,
+			tank_inside.end.y - fill_height,
+			tank_inside.size.x,
+			fill_height
+		),
+		fill_color
 	)
-	draw_rect(
-		Rect2(82.0, 139.0, 128.0, 429.0),
-		Color("#69a484"),
-		false,
-		3.0
-	)
+	
+	for mark in range(1, 5):
+		var mark_y: float = tank_inside.position.y + float(mark) * tank_inside.size.y / 5.0
+		draw_line(
+			Vector2(tank_inside.position.x + 6.0, mark_y),
+			Vector2(tank_inside.end.x - 6.0, mark_y),
+			Color(1.0, 1.0, 1.0, 0.22),
+			2.0
+		)
+	
+	if tank_hit_flash > 0.0:
+		draw_rect(
+			tank_inside,
+			Color(1.0, 0.25, 0.20, tank_hit_flash * 0.45)
+		)
+	
+	draw_rect(tank_frame, Color("#a3c8a7"), false, 5.0)
+	draw_rect(Rect2(98.0, 138.0, 96.0, 9.0), Color("#ddb966"))
+	draw_rect(Rect2(98.0, 565.0, 96.0, 9.0), Color("#ddb966"))
 	
 	for row in range(ROW_COUNT):
 		var y: float = FIRST_SLOT_CENTER.y + float(row) * SLOT_STEP.y
 		var lane_rect: Rect2 = Rect2(224.0, y - 63.0, 1016.0, 126.0)
 		
-		draw_rect(lane_rect, Color("#1c2b33"))
-		draw_rect(lane_rect, Color("#3b5960"), false, 3.0)
+		draw_rect(lane_rect.grow(3.0), Color("#09191e"))
+		draw_rect(
+			lane_rect,
+			Color("#21343a") if row % 2 == 0 else Color("#253b3f")
+		)
+		draw_rect(lane_rect, Color("#496c67"), false, 2.0)
 		draw_line(
-			Vector2(224.0, y),
-			Vector2(1240.0, y),
-			Color("#31494c"),
+			Vector2(225.0, y - 54.0),
+			Vector2(1239.0, y - 54.0),
+			Color("#35534f"),
 			2.0
 		)
+		draw_line(
+			Vector2(225.0, y + 54.0),
+			Vector2(1239.0, y + 54.0),
+			Color("#35534f"),
+			2.0
+		)
+		draw_line(
+			Vector2(225.0, y),
+			Vector2(1239.0, y),
+			Color("#315056"),
+			3.0
+		)
+		draw_string(
+			ThemeDB.fallback_font,
+			Vector2(239.0, y - 37.0),
+			"0%d" % [row + 1],
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0,
+			16,
+			Color("#a9cbbd")
+		)
+		for arrow_x in range(980, 1200, 75):
+			var ax: float = float(arrow_x)
+			var arrow_color: Color = Color("#668d86")
+			
+			draw_line(
+				Vector2(ax + 12.0, y),
+				Vector2(ax - 12.0, y),
+				arrow_color,
+				2.0
+			)
+			draw_line(
+				Vector2(ax - 12.0, y),
+				Vector2(ax - 3.0, y - 7.0),
+				arrow_color,
+				2.0
+			)
+			draw_line(
+				Vector2(ax - 12.0, y),
+				Vector2(ax - 3.0, y + 7.0),
+				arrow_color,
+				2.0
+			)
 		
-		draw_rect(
-			Rect2(188.0, y - 15.0, 36.0, 30.0),
-			Color("#f3ae50")
-		)
-		draw_circle(
-			Vector2(135.0, y),
-			11.0,
-			Color("#ffc767")
-		)
+		draw_rect(Rect2(194.0, y - 16.0, 36.0, 32.0), Color("#a86d34"))
+		draw_rect(Rect2(194.0, y - 10, 36.0, 20.0), Color("#ffbf69"))
+		draw_circle(Vector2(202.0, y), 16.0, Color("#e6a54e"))
+		draw_circle(Vector2(202.0, y), 7.0, Color("#fff0af"))
 		
 		for col in range(COLUMN_COUNT):
 			var slot: Vector2i = Vector2i(col, row)
@@ -114,8 +202,26 @@ func _draw() -> void:
 				center - SLOT_SIZE * 0.5,
 				SLOT_SIZE
 			)
-			draw_rect(slot_rect, Color("#244440"))
-			draw_rect(slot_rect, Color("#5a8173"), false, 3.0)
+			draw_rect(slot_rect.grow(4.0), Color("#0b1d21"))
+			draw_rect(slot_rect, Color("#25443e"))
+			draw_rect(slot_rect.grow(-5.0), Color("#648d79"), false, 2.0)
+			
+			draw_line(
+				slot_rect.position + Vector2(10.0, 9.0),
+				Vector2(slot_rect.end.x - 10.0, slot_rect.position.y + 9.0),
+				Color("#638b78"),
+				2.0
+			)
+			draw_circle(
+				slot_rect.position + Vector2(10.0, 83.0),
+				2.5,
+				Color("#8db69b")
+			)
+			draw_circle(
+				slot_rect.position + Vector2(84.0, 83.0),
+				2.5,
+				Color("#8db69b")
+			)
 			
 			if drag_active and slot == drag_origin and not has_tower(slot):
 				draw_arc(center, 35.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.22), 2.0)
@@ -467,4 +573,14 @@ func set_inspection(slot: Vector2i) -> void:
 		return
 	
 	inspected_slot = slot
+	queue_redraw()
+
+func set_tank_health(current: int, maximum: int) -> void:
+	max_tank_health = maxi(1, maximum)
+	var next_health: int = clampi(current, 0, max_tank_health)
+	
+	if next_health < tank_health:
+		tank_hit_flash = 1.0
+	
+	tank_health = next_health
 	queue_redraw()

@@ -29,7 +29,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_handle_key(event as InputEventKey)
 	elif event is InputEventMouseMotion:
 		if mode != Mode.DRAGGING:
-			_handle_motion((event as InputEventMouseMotion).position)
+			_handle_motion(get_global_mouse_position())
 	elif event is InputEventMouseButton:
 		_handle_mouse_button(event as InputEventMouseButton)
 
@@ -37,7 +37,7 @@ func _handle_key(key: InputEventKey) -> void:
 	if not key.pressed or key.echo:
 		return
 	
-	if OS.is_debug_build() and key.keycode in [KEY_U, KEY_I, KEY_0]:
+	if OS.is_debug_build() and key.keycode in [KEY_U, KEY_I, KEY_O]:
 		var lane: int = 0
 		
 		match key.keycode:
