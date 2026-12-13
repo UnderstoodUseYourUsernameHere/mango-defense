@@ -1,15 +1,22 @@
 extends Node2D
 
 enum Mode { IDLE, PLACING, DRAGGING }
+enum RunPhase { PREP, SPAWNING, CLEANUP, WON, LOST }
 
 @onready var board: GameBoard = $Board
 @onready var juice_label: Label = $HUD/JuiceLabel
 @onready var buy_button: Button = $HUD/BuyButton
 @onready var status_label: Label = $HUD/StatusLabel
 @onready var info_label: Label = $HUD/InfoLabel
+@onready var tank_label: Label = $HUD/TankLabel
+@onready var end_overlay: ColorRect = $HUD/EndOverlay
+@onready var result_label: Label = $HUD/EndOverlay/EndPanel/ResultLabel
+@onready var summary_label: Label = $HUD/EndOverlay/EndPanel/SummaryLabel
+@onready var restart_button: Button = $HUD/EndOverlay/EndPanel/RestartButton
 
 const BUY_COST: int = 20
 const STARTING_JUICE: int = 60
+const MAX_TANK_HP: int = 15
 const DEBUG_JUICE_GRANT: int = 100
 const DRAG_SCALE := 1.15
 
@@ -17,14 +24,24 @@ var juice: int = STARTING_JUICE
 var mode: Mode = Mode.IDLE
 var dragged_tower: MangoTower = null
 var drag_from_slot: Vector2i = GameBoard.INVALID_SLOT
+var run_phase: RunPhase = RunPhase.PREP
+var tank_hp: int = MAX_TANK_HP
+var defeated_count: int = 0
+var leaked_count: int = 0
 
 func _ready() -> void:
 	buy_button.pressed.connect(_on_buy_button_pressed)
 	board.pest_escaped.connect(_on_pest_escaped)
 	board.pest_defeated.connect(_on_pest_defeated)
+	restart_button.pressed.connect(_restart_run)
+	board.set_tank_health(tank_hp, MAX_TANK_HP)
+	end_overlay.hide()
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _run_finished() and not event is InputEventKey:
+		return
+	
 	if event is InputEventKey:
 		_handle_key(event as InputEventKey)
 	elif event is InputEventMouseMotion:
@@ -35,6 +52,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _handle_key(key: InputEventKey) -> void:
 	if not key.pressed or key.echo:
+		return
+	
+	if _run_finished():
+		if key.keycode == KEY_R:
+			_restart_run()
 		return
 	
 	if OS.is_debug_build() and key.keycode in [KEY_U, KEY_I, KEY_O]:
@@ -48,10 +70,10 @@ func _handle_key(key: InputEventKey) -> void:
 		
 		var kind: Pest.Kind = Pest.Kind.NORMAL
 		
-		if key.ctrl_pressed:
-			kind = Pest.Kind.TANK
+		if key.ctrl_pressed and key.shift_pressed:
+			kind = Pest.Kind.BOSS
 		elif key.shift_pressed:
-			kind = Pest.Kind.FAST
+			kind = Pest.Kind.TANK
 		
 		board.spawn_pest(lane, kind)
 		status_label.text = "[DEBUG] %s spawned in lane %d" % [
@@ -136,6 +158,9 @@ func _update_previews(mouse_position: Vector2) -> void:
 		board.set_inspection(GameBoard.INVALID_SLOT)
 
 func _on_buy_button_pressed() -> void:
+	if _run_finished():
+		return
+	
 	if mode == Mode.DRAGGING:
 		return
 	
@@ -154,11 +179,14 @@ func _on_buy_button_pressed() -> void:
 func _refresh_hud() -> void:
 	juice_label.text = "JUICE: %d" % juice
 	
+	tank_label.text = "TANK: %d/%d" % [tank_hp, MAX_TANK_HP]
+	tank_label.add_theme_color_override("font_color", Color("#ff8377") if tank_hp <= 4 else Color("#e2efc9"))
+	
 	if mode == Mode.PLACING:
 		buy_button.text = "CANCEL PLACEMENT!"
 	else:
 		buy_button.text = "BUY MANGO - %d JUICE" % BUY_COST
-	buy_button.disabled = mode == Mode.DRAGGING or (juice < BUY_COST and mode != Mode.PLACING)
+	buy_button.disabled = (_run_finished() or mode == Mode.DRAGGING or (juice < BUY_COST and mode != Mode.PLACING))
 
 func _try_start_drag(slot: Vector2i) -> void:
 	var tower: MangoTower = board.pick_up_tower(slot)
@@ -240,10 +268,59 @@ func _input(event: InputEvent) -> void:
 			_cancel_current_action()
 			get_viewport().set_input_as_handled()
 
-func _on_pest_escaped(lane: int) -> void:
-	status_label.text = "Pest escaped through lane %d. Tank damage comes next milestone!!!!!!!!!" % [lane + 1]
+func _on_pest_escaped(lane: int, damage: int) -> void:
+	if _run_finished():
+		return
+	
+	leaked_count += 1
+	tank_hp = maxi(0, tank_hp - damage)
+	board.set_tank_health(tank_hp, MAX_TANK_HP)
+	status_label.text = "Lane %d leak: -%d tank HPPPP!" % [lane + 1, damage]
+	_refresh_hud()
+	
+	if tank_hp == 0:
+		_end_run(false)
 
 func _on_pest_defeated(reward: int, lane: int) -> void:
+	if _run_finished():
+		return
+	
+	defeated_count += 1
 	juice += reward
 	status_label.text = "Pest juiced in lane %d! +%d juice" % [lane + 1, reward]
+	_refresh_hud() 
+
+func _run_finished() -> bool:
+	return run_phase == RunPhase.WON or run_phase == RunPhase.LOST
+
+func _end_run(won: bool) -> void:
+	if _run_finished():
+		return
+	
+	if mode == Mode.DRAGGING:
+		_finish_drag(GameBoard.INVALID_SLOT)
+	elif mode == Mode.PLACING:
+		_set_mode(Mode.IDLE)
+	
+	run_phase = RunPhase.WON if won else RunPhase.LOST
+	board.clear_preview()
+	board.set_inspection(GameBoard.INVALID_SLOT)
+	
+	board.process_mode = Node.PROCESS_MODE_DISABLED
+	
+	result_label.text = "TANK DEFENDEED!" if won else "Tank is... empty."
+	summary_label.text = "Pests juiced: %d   Leaks: %d\nJuice remaining: %d" % [
+		defeated_count,
+		leaked_count,
+		juice
+	]
+	end_overlay.show()
 	_refresh_hud()
+
+func _restart_run() -> void:
+	var tree: SceneTree = get_tree()
+	tree.paused = false
+	Engine.time_scale = 1.0
+	
+	if tree.reload_current_scene() != OK:
+		push_error("Couldnt restart the current scene?!")

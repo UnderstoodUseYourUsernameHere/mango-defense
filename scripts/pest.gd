@@ -4,7 +4,7 @@ extends Node2D
 signal defeated(pest: Pest, reward: int)
 signal escaped(pest: Pest)
 
-enum Kind { NORMAL, FAST, TANK }
+enum Kind { NORMAL, FAST, TANK, BOSS }
 
 const ESCAPE_X: float = 220.0
 const KIND_DATA: Array[Dictionary] = [
@@ -13,6 +13,7 @@ const KIND_DATA: Array[Dictionary] = [
 		"health": 30,
 		"speed": 60.0,
 		"reward": 10,
+		"leak_damage": 1,
 		"radius": 22.0,
 		"color": Color("#e36b70"),
 	},
@@ -21,6 +22,7 @@ const KIND_DATA: Array[Dictionary] = [
 		"health": 22,
 		"speed": 115.0,
 		"reward": 12,
+		"leak_damage": 1,
 		"radius": 19.0,
 		"color": Color("#ca86e8")
 	},
@@ -29,9 +31,19 @@ const KIND_DATA: Array[Dictionary] = [
 		"health": 95,
 		"speed": 38.0,
 		"reward": 25,
+		"leak_damage": 4,
 		"radius": 29.0,
 		"color": Color("#75a8dd"),
 	},
+	{
+		"name": "Mango Maw",
+		"health": 340,
+		"speed": 38.0,
+		"reward": 70,
+		"leak_damage": 5,
+		"radius": 39.0,
+		"color": Color("#d870ae")
+	}
 ]
 
 var kind: Kind = Kind.NORMAL
@@ -40,6 +52,7 @@ var health: int = 0
 var max_health: int = 0
 var speed: float = 0.0
 var reward: int = 0
+var leak_damage: int = 0
 var radius: float = 0.0
 var alive: bool = true
 var hit_flash: float = 0.0:
@@ -57,6 +70,7 @@ func configure(pest_kind: Kind, lane_index: int) -> void:
 	health = max_health
 	speed = float(stats["speed"])
 	reward = int(stats["reward"])
+	leak_damage = int(stats["leak_damage"])
 	radius = float(stats["radius"])
 	alive = true
 
@@ -97,6 +111,34 @@ func _draw() -> void:
 			Color("#c4d9ee"),
 			4.0
 		)
+	elif kind == Kind.BOSS:
+		draw_arc(
+			Vector2.ZERO,
+			radius + 5.0,
+			0.0,
+			TAU,
+			40,
+			Color("#ffd893"),
+			5.0
+		)
+		draw_line(
+			Vector2(-21.0, -35.0),
+			Vector2(-29.0, -51.0),
+			Color("#ffd893"),
+			5.0
+		)
+		draw_line(
+			Vector2(0.0, -40.0),
+			Vector2(0.0, -58.0),
+			Color("#ffd893"),
+			5.0
+		)
+		draw_line(
+			Vector2(21.0, -35.0),
+			Vector2(29.0, -51.0),
+			Color("#ffd893"),
+			5.0
+		)
 	
 	draw_circle(Vector2(-8.0, -5.0), 3.0, Color("#17252b"))
 	draw_circle(Vector2(-8.0, 6.0), 3.0, Color("#17252b"))
@@ -108,10 +150,11 @@ func _draw() -> void:
 			Color(1.0, 1.0, 1.0, hit_flash * 0.75)
 		)
 	
+	var bar_width: float = 66.0 if kind == Kind.BOSS else 48.0
 	var bar_back: Rect2 = Rect2(
-		-24.0,
+		-bar_width * 0.5,
 		-radius - 17.0,
-		48.0, 
+		bar_width,
 		6.0
 	)
 	draw_rect(bar_back, Color("#132126"))
@@ -120,7 +163,7 @@ func _draw() -> void:
 	draw_rect(
 		Rect2(
 			bar_back.position,
-			Vector2(48.0 * health_fraction, 6.0)
+			Vector2(bar_width * health_fraction, 6.0)
 		),
 		Color("#e9f48f")
 	)

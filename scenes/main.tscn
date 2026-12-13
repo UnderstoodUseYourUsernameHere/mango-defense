@@ -3,6 +3,18 @@
 [ext_resource type="Script" uid="uid://cgudxecv04i6i" path="res://scripts/main.gd" id="1_0wfyh"]
 [ext_resource type="Script" uid="uid://c7sajjp3844q2" path="res://scripts/board.gd" id="1_o5qli"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0wfyh"]
+bg_color = Color(0.11372549, 0.1882353, 0.2, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.6156863, 0.81960785, 0.6431373, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
 [node name="Main" type="Node2D" unique_id=1219172253]
 script = ExtResource("1_0wfyh")
 
@@ -66,3 +78,52 @@ offset_top = 78.0
 offset_right = 950.0
 offset_bottom = 112.0
 theme_override_colors/font_color = Color(1, 0.84313726, 0.36862746, 1)
+
+[node name="TankLabel" type="Label" parent="HUD" unique_id=1980427970]
+offset_left = 28.0
+offset_top = 109.0
+offset_right = 313.0
+offset_bottom = 139.0
+theme_override_font_sizes/font_size = 20
+text = "TANK 15/15"
+
+[node name="EndOverlay" type="ColorRect" parent="HUD" unique_id=1885539259]
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0.02745098, 0.07450981, 0.11372549, 0.8509804)
+
+[node name="EndPanel" type="Panel" parent="HUD/EndOverlay" unique_id=1669362429]
+layout_mode = 0
+offset_left = 391.0
+offset_top = 205.0
+offset_right = 891.0
+offset_bottom = 505.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_0wfyh")
+
+[node name="ResultLabel" type="Label" parent="HUD/EndOverlay/EndPanel" unique_id=1528254174]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 30.0
+offset_right = 480.0
+offset_bottom = 88.0
+theme_override_font_sizes/font_size = 32
+text = "RUN is.... OVER!!!!!!!"
+horizontal_alignment = 1
+
+[node name="SummaryLabel" type="Label" parent="HUD/EndOverlay/EndPanel" unique_id=2027174270]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 102.0
+offset_right = 480.0
+offset_bottom = 184.0
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="HUD/EndOverlay/EndPanel" unique_id=332499157]
+layout_mode = 0
+offset_left = 155.0
+offset_top = 216.0
+offset_right = 345.0
+offset_bottom = 272.0
+theme_override_font_sizes/font_size = 22
+text = "RESTART (R)"

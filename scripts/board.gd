@@ -3,7 +3,7 @@ extends Node2D
 
 signal tower_merged(tower: MangoTower)
 signal pest_defeated(reward: int, lane: int)
-signal pest_escaped(lane: int)
+signal pest_escaped(lane: int, damage: int)
 
 enum DropResult { MOVED, MERGED, RETURNED, TIER_MISMATCH, MAX_TIER }
 enum PreviewKind { NONE, VALID, MERGE, INVALID }
@@ -415,7 +415,7 @@ func _on_pest_defeated(pest: Pest, reward: int) -> void:
 
 func _on_pest_escaped(pest: Pest) -> void:
 	active_pests.erase(pest)
-	pest_escaped.emit(pest.lane)
+	pest_escaped.emit(pest.lane, pest.leak_damage)
 
 func _physics_process(delta: float) -> void:
 	for value in towers_by_slot.values():
