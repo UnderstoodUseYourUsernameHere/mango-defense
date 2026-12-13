@@ -31,28 +31,47 @@ const DRAG_SCALE := 1.15
 const WAVES: Array[Dictionary] = [
 	{
 		"name": "FIRST ADDICTING SIP",
-		"lanes": "012012",
-		"types": "NNNNNN",
-		"gap": 1.10,
+		"spawns": [
+			"0N:0.2", "2N:1.1", "1N:1.1", "0N:1.3",
+			"1N:1.1", "2N:1.1", "1N:1.5", "1N:0.45",
+		],
 	},
 	{
 		"name": "FASTER FRUITS",
-		"lanes": "02110212",
-		"types": "NNFNFNNF",
-		"gap": 0.95,
+		"spawns": [
+			"0N:0.2", "2N:0.9", "1F:1.1", "0F:0.8",
+			"2N:1.1", "2F:0.45", "1N:1.3", "0N:0.4",
+			"1F:1.1", "2F:0.45", "0F:0.45",
+		],
 	},
 	{
 		"name": "THICKER SKINNED BASTARDS",
-		"lanes": "012201210",
-		"types": "NNTNFNFNT",
-		"gap": 0.95,
+		"spawns": [
+			"1T:0.2", "1N:0.5", "0F:1.3",
+			"2T:1.4", "2N:0.5", "2N:0.45",
+			"0N:1.5", "1F:0.5", "1F:0.4",
+			"0T:1.4", "0F:0.5", "2F:0.9"
+		],
 	},
 	{
-		"name": "LAST SQUEEZE",
-		"lanes": "1220211202",
-		"types": "FFTFTNFTTB",
-		"gap": 0.85
+		"name": "PULP FICTION",
+		"spawns": [
+			"0N:0.2", "0N:0.35", "0N:0.35",
+			"2T:1.4", "2N:0.4", "2N:0.4",
+			"1F:1.2", "1F:0.35", "1F:0.35",
+			"0T:1.5", "0F:0.4", "2T:1.2", "2F:0.4",
+			"1T:1.3", "1N:0.35", "1N:0.35"
+		],
 	},
+	{
+		"name": "OUR LAST SQUEEZE",
+		"spawns": [
+			"0T:0.2", "2T:0.3", "1F:1.0", "1F:0.35",
+			"0N:1.1", "0N:0.35", "2N:0.35", "2N:0.35",
+			"1T:1.6", "1B:0.8", "0F:1.0", "2F:0.3",
+			"1N:0.9", "1N:0.35", "0T:1.1", "2T:0.35"
+		]
+	}
 ]
 
 var juice: int = STARTING_JUICE
@@ -79,6 +98,7 @@ func _ready() -> void:
 	start_wave_button.pressed.connect(_on_start_wave_pressed)
 	pause_button.pressed.connect(_toggle_pause)
 	speed_button.pressed.connect(_toggle_speed)
+	_refresh_lane_threats()
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -138,8 +158,10 @@ func _handle_key(key: InputEventKey) -> void:
 		
 		if key.ctrl_pressed and key.shift_pressed:
 			kind = Pest.Kind.BOSS
-		elif key.shift_pressed:
+		elif key.ctrl_pressed:
 			kind = Pest.Kind.TANK
+		elif key.shift_pressed:
+			kind = Pest.Kind.FAST
 		
 		board.spawn_pest(lane, kind)
 		status_label.text = "[DEBUG] %s spawned in lane %d" % [
@@ -274,24 +296,26 @@ func _refresh_hud() -> void:
 	
 	match run_phase:
 		RunPhase.PREP:
-			var types: String = str(shown_plan["types"])
-			wave_detail_label.text = "NEXT: %d   F%d / T%d / B%d" % [
-				types.length(),
-				types.count("F"),
-				types.count("T"),
-				types.count("B")
-			]
+			var summary: Dictionary = _summarize_wave(shown_plan["spawns"])
+			wave_detail_label.text = "INCOMING: %d!  |  Fast %d  Tank %d  Boss %d" % [
+				summary["total"],
+				summary["F"],
+				summary["T"],
+				summary["B"]
+			] 
 			start_wave_button.text = "START WAVE %d" % [wave_index + 1]
 		RunPhase.SPAWNING, RunPhase.CLEANUP:
-			var remaining_spawns: int = str(shown_plan["lanes"]).length() - spawn_index
-			wave_detail_label.text = "ON FIELD: %d   TO SPAWN: %d" % [
+			var spawns: Array = shown_plan["spawns"]
+			var remaining_spawns: int = spawns.size() - spawn_index
+			wave_detail_label.text = "ON FIELD! %d  |  IN QUEUE: %d" % [
 				board.active_pests.size(),
 				remaining_spawns
 			]
 			start_wave_button.text = "WAVE RUNNING"
 		_:
-			wave_detail_label.text = "RUN COMPLETE" if run_phase == RunPhase.WON else "TANK LOST"
+			wave_detail_label.text = "RUN ENDED" if run_phase == RunPhase.WON else "TANK LOSTTTTT!"
 			start_wave_button.text = "RUN ENDED"
+	
 	start_wave_button.disabled = (
 		run_phase != RunPhase.PREP
 		or mode != Mode.IDLE
@@ -424,6 +448,7 @@ func _end_run(won: bool) -> void:
 	
 	run_phase = RunPhase.WON if won else RunPhase.LOST
 	board.clear_preview()
+	board.set_lane_threats([])
 	board.set_inspection(GameBoard.INVALID_SLOT)
 	board.reset_shake()
 	
@@ -472,22 +497,22 @@ func _on_start_wave_pressed() -> void:
 		return
 	
 	var plan: Dictionary = WAVES[wave_index]
-	var lanes: String = str(plan["lanes"])
-	var types: String = str(plan["types"])
-	
-	if lanes.is_empty() or lanes.length() != types.length():
-		push_error("Wave %d has mismatched lane/type data!" % [wave_index + 1])
+	var spawns: Array = plan["spawns"]
+	if spawns.is_empty():
+		push_error("Wave %d has nos pawns!" % [wave_index + 1])
 		return
 	
-	for i in range(lanes.length()):
-		if not "012".contains(lanes.substr(i, 1)) or not "NFTB".contains(types.substr(i, 1)):
-			push_error("Wave %d contains an INVALID spawn code, fix it NOW" % [wave_index + 1])
+	for token in spawns:
+		if _parse_spawn_token(str(token)).is_empty():
+			push_error("Wave %d has an invalid spawn token: %s" % [wave_index + 1, str(token)])
 			return
 	
+	var first: Dictionary = _parse_spawn_token(str(spawns[0]))
 	run_phase = RunPhase.SPAWNING
 	spawn_index = 0
-	spawn_timer = 0.15
+	spawn_timer = float(first["delay"])
 	clear_timer = CLEAR_DELAY
+	board.set_lane_threats([])
 	status_label.text = "Wave %d: %s!" % [wave_index + 1, plan["name"]]
 	_refresh_hud()
 
@@ -498,9 +523,6 @@ func _tick_wave(delta: float) -> void:
 			
 			if spawn_timer <= 0.0:
 				_spawn_next_pest()
-				
-				if run_phase == RunPhase.SPAWNING:
-					spawn_timer = float(WAVES[wave_index]["gap"])
 		RunPhase.CLEANUP:
 			if not board.active_pests.is_empty():
 				clear_timer = CLEAR_DELAY
@@ -512,28 +534,18 @@ func _tick_wave(delta: float) -> void:
 				_complete_wave()
 
 func _spawn_next_pest() -> void:
-	var plan: Dictionary = WAVES[wave_index]
-	var lane_codes: String = str(plan["lanes"])
-	var kind_codes: String = str(plan["types"])
+	var spawns: Array = WAVES[wave_index]["spawns"]
+	var entry: Dictionary = _parse_spawn_token(str(spawns[spawn_index]))
 	
-	var lane: int = int(lane_codes.substr(spawn_index, 1))
-	var kind_code: String = kind_codes.substr(spawn_index, 1)
-	var kind: Pest.Kind = Pest.Kind.NORMAL
-	
-	match kind_code:
-		"F":
-			kind = Pest.Kind.FAST
-		"T":
-			kind = Pest.Kind.TANK
-		"B":
-			kind = Pest.Kind.BOSS
-	
-	board.spawn_pest(lane, kind)
+	board.spawn_pest(int(entry["lane"]), entry["kind"] as Pest.Kind)
 	spawn_index += 1
 	
-	if spawn_index == lane_codes.length():
+	if spawn_index == spawns.size():
 		run_phase = RunPhase.CLEANUP
 		clear_timer = CLEAR_DELAY
+	else:
+		var next_entry: Dictionary = _parse_spawn_token(str(spawns[spawn_index]))
+		spawn_timer = float(next_entry["delay"])
 	
 	_refresh_hud()
 
@@ -548,6 +560,7 @@ func _complete_wave() -> void:
 	
 	run_phase = RunPhase.PREP
 	status_label.text = "Wave %d survived! +%d juice! Rearrange your stuff before the next wave" % [completed_number, WAVE_CLEAR_BONUS]
+	_refresh_lane_threats()
 	_refresh_hud()
 
 func _sell_at_slot(slot: Vector2i) -> void:
@@ -586,3 +599,63 @@ func _toggle_speed() -> void:
 	Engine.time_scale = 2.0 if is_equal_approx(Engine.time_scale, 1.0) else 1.0
 	status_label.text = "Simulation speed: x%d" % [int(Engine.time_scale)]
 	_refresh_hud()
+
+func _parse_spawn_token(token: String) -> Dictionary:
+	var parts: PackedStringArray = token.split(":")
+	if parts.size() != 2 or parts[0].length() != 2:
+		return {}
+	
+	var lane_str: String = parts[0].substr(0, 1)
+	var kind_str: String = parts[0].substr(1, 1)
+	if not "012".contains(lane_str) or not "NFTB".contains(kind_str):
+		return {}
+	
+	if not parts[1].is_valid_float():
+		return {}
+	
+	var kind: Pest.Kind = Pest.Kind.NORMAL
+	match kind_str:
+		"F":
+			kind = Pest.Kind.FAST
+		"T": 
+			kind = Pest.Kind.TANK
+		"B":
+			kind = Pest.Kind.BOSS
+	
+	return {
+		"lane": int(lane_str),
+		"kind": kind,
+		"code": kind_str,
+		"delay": maxf(0.05, float(parts[1]))
+	}
+
+func _summarize_wave(spawns: Array) -> Dictionary:
+	var counts: Dictionary = {"total": 0, "N": 0, "F": 0, "T": 0, "B": 0}
+	for token in spawns:
+		var parsed: Dictionary = _parse_spawn_token(str(token))
+		if parsed.is_empty():
+			continue
+		var code: String = str(parsed["code"])
+		counts["total"] = int(counts["total"]) + 1
+		counts[code] = int(counts[code]) + 1
+	return counts
+
+func _refresh_lane_threats() -> void:
+	if run_phase != RunPhase.PREP or wave_index >= WAVES.size():
+		board.set_lane_threats([])
+		return
+	
+	var threats: Array[Dictionary] = [
+		{"total": 0, "N": 0, "F": 0, "T": 0, "B": 0},
+		{"total": 0, "N": 0, "F": 0, "T": 0, "B": 0},
+		{"total": 0, "N": 0, "F": 0, "T": 0, "B": 0},
+	]
+	for token in WAVES[wave_index]["spawns"]:
+		var parsed: Dictionary = _parse_spawn_token(str(token))
+		if parsed.is_empty():
+			continue
+		var lane: int = int(parsed["lane"])
+		var code: String = str(parsed["code"])
+		threats[lane]["total"] = int(threats[lane]["total"]) + 1
+		threats[lane][code] = int(threats[lane][code]) + 1
+	board.set_lane_threats(threats)

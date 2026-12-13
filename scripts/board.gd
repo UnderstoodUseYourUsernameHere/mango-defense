@@ -47,6 +47,7 @@ var tank_hit_flash: float = 0.0
 var _base_position: Vector2 = Vector2.ZERO
 var _shake_strength: float = 0.0
 var _anim_time: float = 0.0
+var lane_threats: Array[Dictionary] = []
 
 
 func slot_center(slot: Vector2i) -> Vector2:
@@ -240,7 +241,36 @@ func _draw() -> void:
 		var chute_rect: Rect2 = Rect2(1214.0, y - 50.0, 28.0, 100.0)
 		draw_rect(chute_rect, Color("#0d1a20"))
 		draw_rect(chute_rect, Color("#567972"), false, 2.0)
-		draw_rect(Rect2(1218.0, y - 42.0, 6.0, 84.0), Color("#f2af43"), 0.35)
+		draw_rect(Rect2(1218.0, y - 42.0, 6.0, 84.0), Color("#f2af43", 0.35))
+		
+		if row < lane_threats.size():
+			var threat: Dictionary = lane_threats[row]
+			var total: int = int(threat.get("total", 0))
+			if total > 0:
+				var pip_y: float = y - 24.0
+				var kinds_order: Array[Dictionary] = [
+					{"key": "N", "color": Pest.KIND_DATA[Pest.Kind.NORMAL]["color"]},
+					{"key": "F", "color": Pest.KIND_DATA[Pest.Kind.FAST]["color"]},
+					{"key": "T", "color": Pest.KIND_DATA[Pest.Kind.TANK]["color"]},
+					{"key": "B", "color": Pest.KIND_DATA[Pest.Kind.BOSS]["color"]},
+				]
+				for item in kinds_order:
+					var count: int = int(threat.get(item["key"], 0))
+					if count > 0:
+						var tag_color: Color = item["color"]
+						draw_circle(Vector2(1174.0, pip_y), 6.0, tag_color)
+						if item["key"] == "B":
+							draw_circle(Vector2(1174.0, pip_y), 8.5, Color("#ffd893"), false, 2.0)
+						draw_string(
+							ThemeDB.fallback_font,
+							Vector2(1184.0, pip_y + 5.0),
+							"x%d" % count,
+							HORIZONTAL_ALIGNMENT_LEFT,
+							-1.0,
+							14,
+							Color("#eef6e0")
+						)
+						pip_y += 17.0
 		
 		draw_rect(Rect2(194.0, y - 16.0, 36.0, 32.0), Color("#a86d34"))
 		draw_rect(Rect2(194.0, y - 10.0, 36.0, 20.0), Color("#ffbf69"))
@@ -342,12 +372,12 @@ func _draw() -> void:
 				2.0
 			)
 		
-		if placement_active and not is_valid_slot(preview_slot):
-			var mouse_pos: Vector2 = get_local_mouse_position()
-			if Rect2(16.0, 130.0, 1248.0, 458.0).has_point(mouse_pos):
-				var green_skin: Color = MangoTower.TIER_DATA[0]["skin"]
-				draw_circle(mouse_pos, 30.0, Color(green_skin, 0.48))
-				draw_circle(mouse_pos, 32.0, Color("#cbef81", 0.55), false, 2.0)
+	if placement_active and not is_valid_slot(preview_slot):
+		var mouse_pos: Vector2 = get_local_mouse_position()
+		if Rect2(16.0, 130.0, 1248.0, 458.0).has_point(mouse_pos):
+			var green_skin: Color = MangoTower.TIER_DATA[0]["skin"]
+			draw_circle(mouse_pos, 30.0, Color(green_skin, 0.48))
+			draw_circle(mouse_pos, 32.0, Color("#cbef81", 0.55), false, 2.0)
 
 func has_tower(slot: Vector2i) -> bool:
 	return towers_by_slot.has(slot)
@@ -779,3 +809,7 @@ func _spawn_splat(at: Vector2, color: Color, size: float) -> void:
 	splat.color = color
 	splat.base_radius = size
 	splats_root.add_child(splat)
+
+func set_lane_threats(threats: Array[Dictionary]) -> void:
+	lane_threats = threats
+	queue_redraw()
