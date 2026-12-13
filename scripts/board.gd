@@ -494,7 +494,7 @@ func fire_projectile(tower: MangoTower) -> void:
 		projectile = projectile_pool.pop_back()
 	
 	projectile.launch(
-		tower.position + Vector2(38.0, -6.0),
+		tower.position + Vector2(38.0, 6.0),
 		tower.grid_slot.y,
 		tower.data()
 	)
