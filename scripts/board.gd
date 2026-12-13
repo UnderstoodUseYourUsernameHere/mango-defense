@@ -9,6 +9,7 @@ enum DropResult { MOVED, MERGED, RETURNED, TIER_MISMATCH, MAX_TIER }
 enum PreviewKind { NONE, VALID, MERGE, INVALID }
 
 @onready var towers_root: Node2D = $Towers
+@onready var splats_root: Node2D = $Splats
 @onready var pests_root: Node2D = $Pests
 @onready var projectiles_root: Node2D = $Projectiles
 @onready var effects_root: Node2D = $Effects
@@ -28,6 +29,7 @@ const SLOT_SIZE: Vector2 = Vector2(94.0, 94.0)
 const INVALID_SLOT: Vector2i = Vector2i(-1, -1)
 
 const REFUND_BY_TIER: Array[int] = [10, 20, 40]
+const MAX_SPLATS: int = 28
 
 var towers_by_slot: Dictionary = {}
 var active_pests: Array[Pest] = []
@@ -42,6 +44,8 @@ var inspected_slot: Vector2i = INVALID_SLOT
 var tank_health: int = 15
 var max_tank_health: int = 15
 var tank_hit_flash: float = 0.0
+var _base_position: Vector2 = Vector2.ZERO
+var _shake_strength: float = 0.0
 
 
 func slot_center(slot: Vector2i) -> Vector2:
@@ -73,11 +77,25 @@ func slot_at_world_position(world_position: Vector2) -> Vector2i:
 				return slot
 	return INVALID_SLOT
 
+func _ready() -> void:
+	_base_position = position
+
 func _process(delta: float) -> void:
-	if tank_hit_flash <= 0.0:
+	if _shake_strength > 0.01:
+		_shake_strength = lerpf(_shake_strength, 0.0, minf(1.0, delta * 18.0))
+		position = _base_position + Vector2(
+			randf_range(-_shake_strength, _shake_strength),
+			randf_range(-_shake_strength, _shake_strength)
+		)
+	elif position != _base_position:
+		_shake_strength = 0.0
+		position = _base_position
+	
+	if tank_health <= 0.0:
 		return
 	
 	tank_hit_flash = maxf(0.0, tank_hit_flash - delta * 3.0)
+	
 	queue_redraw()
 
 func _draw() -> void:
@@ -379,6 +397,7 @@ func _merge_into(target: MangoTower, consumed: MangoTower) -> void:
 	consumed.queue_free()
 	target.play_merge_pop()
 	_spawn_merge_burst(target.position, target.data()["skin"], target.tier)
+	add_shake(4.0)
 	tower_merged.emit(target)
 
 func _spawn_merge_burst(at: Vector2, color: Color, tier: int) -> void:
@@ -424,11 +443,14 @@ func _on_pest_defeated(pest: Pest, reward: int) -> void:
 		46.0 if pest.kind == Pest.Kind.BOSS else 30.0,
 		0.34
 	)
+	_spawn_splat(pest.position + Vector2(0.0, 8.0), pest.body_color(), pest.radius * 0.9)
+	add_shake(7.0 if pest.kind == Pest.Kind.BOSS else 2.2)
 	_show_juice_reward(pest.position, reward)
 	pest_defeated.emit(reward, pest.lane)
 
 func _on_pest_escaped(pest: Pest) -> void:
 	active_pests.erase(pest)
+	add_shake(6.5)
 	pest_escaped.emit(pest.lane, pest.leak_damage)
 
 func _physics_process(delta: float) -> void:
@@ -582,6 +604,8 @@ func _apply_projectile_hit(
 			projectile.splash_radius,
 			0.34
 		)
+		_spawn_splat(impact_position + Vector2(0.0, 6.0), projectile.tint, 24.0)
+		add_shake(2.8)
 	else:
 		_spawn_juice_splash(
 			impact_position,
@@ -594,6 +618,7 @@ func _apply_projectile_hit(
 			22.0,
 			0.24
 		)
+	
 
 func _spawn_combat_burst(
 	at: Vector2,
@@ -670,3 +695,20 @@ func _spawn_juice_splash(
 	splash.ring_radius = ring_radius
 	splash.lifetime = lifetime
 	effects_root.add_child(splash)
+
+func add_shake(amount: float) -> void:
+	_shake_strength = minf(7.5, maxf(_shake_strength, amount))
+
+func reset_shake() -> void:
+	_shake_strength = 0.0
+	position = _base_position
+
+func _spawn_splat(at: Vector2, color: Color, size: float) -> void:
+	if splats_root.get_child_count() >= MAX_SPLATS:
+		splats_root.get_child(0).queue_free()
+	
+	var splat: JuiceSplat = JuiceSplat.new()
+	splat.position = at
+	splat.color = color
+	splat.base_radius = size
+	splats_root.add_child(splat)

@@ -425,6 +425,7 @@ func _end_run(won: bool) -> void:
 	run_phase = RunPhase.WON if won else RunPhase.LOST
 	board.clear_preview()
 	board.set_inspection(GameBoard.INVALID_SLOT)
+	board.reset_shake()
 	
 	board.process_mode = Node.PROCESS_MODE_DISABLED
 	
@@ -572,6 +573,7 @@ func _toggle_pause() -> void:
 			_finish_drag(GameBoard.INVALID_SLOT)
 		elif mode == Mode.PLACING:
 			_cancel_current_action()
+		board.reset_shake()
 	
 	get_tree().paused = not get_tree().paused
 	status_label.text = "PAUSED - press P or Resume" if get_tree().paused else "Youre back!"
