@@ -46,6 +46,7 @@ var max_tank_health: int = 15
 var tank_hit_flash: float = 0.0
 var _base_position: Vector2 = Vector2.ZERO
 var _shake_strength: float = 0.0
+var _anim_time: float = 0.0
 
 
 func slot_center(slot: Vector2i) -> Vector2:
@@ -81,6 +82,8 @@ func _ready() -> void:
 	_base_position = position
 
 func _process(delta: float) -> void:
+	_anim_time = wrapf(_anim_time + delta, 0.0, TAU * 100.0)
+	
 	if _shake_strength > 0.01:
 		_shake_strength = lerpf(_shake_strength, 0.0, minf(1.0, delta * 18.0))
 		position = _base_position + Vector2(
@@ -94,7 +97,8 @@ func _process(delta: float) -> void:
 	if tank_health <= 0.0:
 		return
 	
-	tank_hit_flash = maxf(0.0, tank_hit_flash - delta * 3.0)
+	if tank_hit_flash > 0.0:
+		tank_hit_flash = maxf(0.0, tank_hit_flash - delta * 3.0)
 	
 	queue_redraw()
 
@@ -121,15 +125,30 @@ func _draw() -> void:
 	
 	var fill_height: float = tank_inside.size.y * fraction
 	var fill_color: Color = Color("#60c782") if fraction > 0.33 else Color("#ed7970")
-	draw_rect(
-		Rect2(
-			tank_inside.position.x,
-			tank_inside.end.y - fill_height,
-			tank_inside.size.x,
-			fill_height
-		),
-		fill_color
-	)
+	var surface_y: float = tank_inside.end.y - fill_height
+	
+	if fill_height > 4.0:
+		var wave_points: PackedVector2Array = PackedVector2Array()
+		var segments: int = 10
+		for i in range(segments + 1):
+			var wx: float = tank_inside.position.x + (float(i) / float(segments)) * tank_inside.size.x
+			var wave: float = sin(_anim_time * 3.4 + float(i) * 0.75) * minf(3.0, fill_height * 0.25)
+			wave_points.append(Vector2(wx, clampf(surface_y + wave, tank_inside.position.y, tank_inside.end.y)))
+		wave_points.append(Vector2(tank_inside.end.x, tank_inside.end.y))
+		wave_points.append(Vector2(tank_inside.position.x, tank_inside.end.y))
+		draw_colored_polygon(wave_points, fill_color)
+		
+		draw_rect(
+			Rect2(tank_inside.position.x, surface_y, tank_inside.size.x, minf(5.0, fill_height)),
+			fill_color.lightened(0.28)
+		)
+		
+		for b in range(5):
+			var b_prog: float = fmod(_anim_time * (0.28 + float(b) * 0.07) + float(b) * 0.21, 1.0)
+			var bx: float = tank_inside.position.x + 16.0 + float((b * 23) % 78)
+			var by: float = lerpf(tank_inside.end.y - 8.0, surface_y + 8.0, b_prog)
+			if by > surface_y + 4.0 and by < tank_inside.end.y - 4.0:
+				draw_circle(Vector2(bx, by), 2.5 + float(b % 2), Color(1.0, 1.0, 1.0, 0.25))
 	
 	for mark in range(1, 5):
 		var mark_y: float = tank_inside.position.y + float(mark) * tank_inside.size.y / 5.0
@@ -140,16 +159,28 @@ func _draw() -> void:
 			2.0
 		)
 	
+	draw_rect(
+		Rect2(tank_inside.position.x + 7.0, tank_inside.position.y + 8.0, 10.0, tank_inside.size.y - 16.0),
+		Color(1.0, 1.0, 1.0, 0.07)
+	)
+	
 	if tank_hit_flash > 0.0:
 		draw_rect(
 			tank_inside,
 			Color(1.0, 0.25, 0.20, tank_hit_flash * 0.45)
 		)
 	
-	draw_rect(tank_frame, Color("#a3c8a7"), false, 5.0)
+	var frame_color: Color = Color("#a3c8a7")
+	if tank_health > 0 and tank_health <= 4:
+		var warn: float = 0.5 + 0.5 * sin(_anim_time * 7.0)
+		frame_color = frame_color.lerp(Color("#ff6b6b"), warn * 0.85)
+	
+	draw_rect(tank_frame, frame_color, false, 5.0)
 	draw_rect(Rect2(98.0, 138.0, 96.0, 9.0), Color("#ddb966"))
 	draw_rect(Rect2(98.0, 565.0, 96.0, 9.0), Color("#ddb966"))
-	
+	draw_circle(Vector2(106.0, 142.5), 2.2, Color("#5f451e"))
+	draw_circle(Vector2(186.0, 142.5), 2.2, Color("#5f451e"))
+	 
 	for row in range(ROW_COUNT):
 		var y: float = FIRST_SLOT_CENTER.y + float(row) * SLOT_STEP.y
 		var lane_rect: Rect2 = Rect2(224.0, y - 63.0, 1016.0, 126.0)
@@ -178,6 +209,24 @@ func _draw() -> void:
 			Color("#315056"),
 			3.0
 		)
+		
+		var belt_offset: float = fmod(_anim_time * 36.0, 64.0)
+		var chevron_x: float = 250.0 + (64.0 - belt_offset)
+		while chevron_x < 1205.0:
+			var chev_color: Color = Color("#2f4c4d")
+			draw_line(Vector2(chevron_x + 9.0, y - 38.0), Vector2(chevron_x - 6.0, y), chev_color, 2.0)
+			draw_line(Vector2(chevron_x - 6.0, y), Vector2(chevron_x + 9.0, y + 38.0), chev_color, 2.0)
+			chevron_x += 64.0
+		
+		var lane_danger: bool = false
+		for pest in active_pests:
+			if pest.alive and pest.lane == row and pest.position.x < 360.0:
+				lane_danger = true
+				break
+		
+		if lane_danger:
+			var danger_alpha: float = 0.16 + 0.14 * sin(_anim_time * 10.0)
+			draw_rect(Rect2(226.0, y - 56.0, 76.0, 112.0), Color(1.0, 0.30, 0.25, danger_alpha))
 		draw_string(
 			ThemeDB.fallback_font,
 			Vector2(239.0, y - 37.0),
@@ -187,33 +236,18 @@ func _draw() -> void:
 			16,
 			Color("#a9cbbd")
 		)
-		for arrow_x in range(980, 1200, 75):
-			var ax: float = float(arrow_x)
-			var arrow_color: Color = Color("#668d86")
-			
-			draw_line(
-				Vector2(ax + 12.0, y),
-				Vector2(ax - 12.0, y),
-				arrow_color,
-				2.0
-			)
-			draw_line(
-				Vector2(ax - 12.0, y),
-				Vector2(ax - 3.0, y - 7.0),
-				arrow_color,
-				2.0
-			)
-			draw_line(
-				Vector2(ax - 12.0, y),
-				Vector2(ax - 3.0, y + 7.0),
-				arrow_color,
-				2.0
-			)
+		
+		var chute_rect: Rect2 = Rect2(1214.0, y - 50.0, 28.0, 100.0)
+		draw_rect(chute_rect, Color("#0d1a20"))
+		draw_rect(chute_rect, Color("#567972"), false, 2.0)
+		draw_rect(Rect2(1218.0, y - 42.0, 6.0, 84.0), Color("#f2af43"), 0.35)
 		
 		draw_rect(Rect2(194.0, y - 16.0, 36.0, 32.0), Color("#a86d34"))
-		draw_rect(Rect2(194.0, y - 10, 36.0, 20.0), Color("#ffbf69"))
+		draw_rect(Rect2(194.0, y - 10.0, 36.0, 20.0), Color("#ffbf69"))
+		var pulse_x: float = 224.0 - fmod(_anim_time * 32.0 + float(row) * 11.0, 28.0)
+		draw_circle(Vector2(pulse_x, y), 5.0, Color(1.0, 0.96, 0.72, 0.65))
 		draw_circle(Vector2(202.0, y), 16.0, Color("#e6a54e"))
-		draw_circle(Vector2(202.0, y), 7.0, Color("#fff0af"))
+		draw_circle(Vector2(202.0, y), 7.0, Color("#ff0af"))
 		
 		for col in range(COLUMN_COUNT):
 			var slot: Vector2i = Vector2i(col, row)
@@ -247,11 +281,25 @@ func _draw() -> void:
 				draw_arc(center, 35.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.22), 2.0)
 			match _preview_kind(slot):
 				PreviewKind.VALID:
-					draw_rect(slot_rect.grow(5.0), Color("#cbef81"), false, 4.0)
-					draw_circle(center, 35.0, Color(0.72, 0.92, 0.40, 0.35))
+					var preview_tier: int = drag_tier if drag_active else 0
+					var ghost_skin: Color = MangoTower.TIER_DATA[preview_tier]["skin"]
+					var pulse: float = 0.75 + 0.25 * sin(_anim_time * 7.0)
+					draw_rect(slot_rect.grow(5.0), Color("#cbef81", pulse), false, 4.0)
+					draw_circle(center, 33.0, Color(ghost_skin, 0.45))
+					draw_circle(center + Vector2(20.0, 6.0), 4.0, Color(1.0, 1.0, 1.0, 0.45))
 				PreviewKind.MERGE:
-					draw_rect(slot_rect.grow(5.0), Color("#ffd75e"), false, 5.0)
-					draw_circle(center, 44.0, Color(1.0, 0.84, 0.35, 0.35))
+					var m_pulse: float = 42.0 + sin(_anim_time * 9.0) * 3.0
+					draw_rect(slot_rect.grow(6.0), Color("#ffd75e"), false, 5.0)
+					draw_circle(center, m_pulse, Color(1.0, 0.84, 0.35, 0.28))
+					draw_string(
+						ThemeDB.fallback_font,
+						center + Vector2(-36.0, -49.0),
+						"MERGE!",
+						HORIZONTAL_ALIGNMENT_CENTER,
+						72.0,
+						15,
+						Color("#ffe885")
+					)
 				PreviewKind.INVALID:
 					draw_rect(slot_rect.grow(5.0), Color("#f17480"), false, 4.0)
 	
@@ -281,6 +329,25 @@ func _draw() -> void:
 				Color(1.0, 0.86, 0.44, 0.58),
 				2.0
 			)
+	
+			var splash_r: float = float(inspected.data()["splash_radius"])
+			if splash_r > 0.0:
+				draw_arc(
+				Vector2(rail_end, origin.y),
+				splash_r,
+				0.0,
+				TAU,
+				32,
+				Color(1.0, 0.86, 0.44, 0.36),
+				2.0
+			)
+		
+		if placement_active and not is_valid_slot(preview_slot):
+			var mouse_pos: Vector2 = get_local_mouse_position()
+			if Rect2(16.0, 130.0, 1248.0, 458.0).has_point(mouse_pos):
+				var green_skin: Color = MangoTower.TIER_DATA[0]["skin"]
+				draw_circle(mouse_pos, 30.0, Color(green_skin, 0.48))
+				draw_circle(mouse_pos, 32.0, Color("#cbef81", 0.55), false, 2.0)
 
 func has_tower(slot: Vector2i) -> bool:
 	return towers_by_slot.has(slot)
