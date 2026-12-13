@@ -16,6 +16,8 @@ enum RunPhase { PREP, SPAWNING, CLEANUP, WON, LOST }
 @onready var wave_label: Label = $HUD/WaveLabel
 @onready var wave_detail_label: Label = $HUD/WaveDetailLabel
 @onready var start_wave_button: Button = $HUD/StartWaveButton
+@onready var pause_button: Button = $HUD/PauseButton
+@onready var speed_button: Button = $HUD/SpeedButton
 
 const BUY_COST: int = 20
 const STARTING_JUICE: int = 60
@@ -75,10 +77,12 @@ func _ready() -> void:
 	board.set_tank_health(tank_hp, MAX_TANK_HP)
 	end_overlay.hide()
 	start_wave_button.pressed.connect(_on_start_wave_pressed)
+	pause_button.pressed.connect(_toggle_pause)
+	speed_button.pressed.connect(_toggle_speed)
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _run_finished() and not event is InputEventKey:
+	if (_run_finished() or get_tree().paused) and not event is InputEventKey:
 		return
 	
 	if event is InputEventKey:
@@ -96,6 +100,17 @@ func _handle_key(key: InputEventKey) -> void:
 	if _run_finished():
 		if key.keycode == KEY_R:
 			_restart_run()
+		return
+	
+	if key.keycode == KEY_P:
+		_toggle_pause()
+		return
+	
+	if get_tree().paused:
+		return
+	
+	if key.keycode == KEY_F:
+		_toggle_speed()
 		return
 	
 	if key.keycode == KEY_X:
@@ -213,7 +228,7 @@ func _update_previews(mouse_position: Vector2) -> void:
 		board.set_inspection(GameBoard.INVALID_SLOT)
 
 func _on_buy_button_pressed() -> void:
-	if _run_finished():
+	if _run_finished() or get_tree().paused:
 		return
 	
 	if mode == Mode.DRAGGING:
@@ -241,7 +256,12 @@ func _refresh_hud() -> void:
 		buy_button.text = "CANCEL PLACEMENT!"
 	else:
 		buy_button.text = "BUY MANGO - %d JUICE" % BUY_COST
-	buy_button.disabled = (_run_finished() or mode == Mode.DRAGGING or (juice < BUY_COST and mode != Mode.PLACING))
+	buy_button.disabled = (
+		_run_finished()
+		or get_tree().paused
+		or mode == Mode.DRAGGING
+		or (juice < BUY_COST and mode != Mode.PLACING)
+	)
 	
 	var shown_index: int = mini(wave_index, WAVES.size() - 1)
 	var shown_plan: Dictionary = WAVES[shown_index]
@@ -275,7 +295,18 @@ func _refresh_hud() -> void:
 	start_wave_button.disabled = (
 		run_phase != RunPhase.PREP
 		or mode != Mode.IDLE
+		or get_tree().paused
 	)
+	
+	pause_button.text = "RESUME (P)" if get_tree().paused else "PAUSE (P)"
+	pause_button.disabled = _run_finished()
+	
+	speed_button.text = (
+		"SPEED x2 (F)"
+		if is_equal_approx(Engine.time_scale, 1.0)
+		else "SPEED x1 (F)"
+	)
+	speed_button.disabled = _run_finished() or get_tree().paused
 
 func _try_start_drag(slot: Vector2i) -> void:
 	var tower: MangoTower = board.pick_up_tower(slot)
@@ -415,6 +446,9 @@ func _restart_run() -> void:
 		push_error("Couldnt restart the current scene?!")
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	
 	if run_phase != RunPhase.SPAWNING and run_phase != RunPhase.CLEANUP:
 		return
 	
@@ -428,7 +462,12 @@ func _process(delta: float) -> void:
 	_tick_wave(delta)
 
 func _on_start_wave_pressed() -> void:
-	if _run_finished() or run_phase != RunPhase.PREP or mode != Mode.IDLE:
+	if (
+		_run_finished()
+		or get_tree().paused
+		or run_phase != RunPhase.PREP
+		or mode != Mode.IDLE
+	):
 		return
 	
 	var plan: Dictionary = WAVES[wave_index]
@@ -511,7 +550,7 @@ func _complete_wave() -> void:
 	_refresh_hud()
 
 func _sell_at_slot(slot: Vector2i) -> void:
-	if _run_finished() or mode != Mode.IDLE:
+	if _run_finished() or get_tree().paused or mode != Mode.IDLE:
 		return
 	
 	var refund: int = board.sell_tower(slot)
@@ -522,4 +561,26 @@ func _sell_at_slot(slot: Vector2i) -> void:
 	juice += refund
 	status_label.text = "Sold mango for %d juice" % refund
 	_update_previews(get_global_mouse_position())
+	_refresh_hud()
+
+func _toggle_pause() -> void:
+	if _run_finished():
+		return
+	
+	if not get_tree().paused:
+		if mode == Mode.DRAGGING:
+			_finish_drag(GameBoard.INVALID_SLOT)
+		elif mode == Mode.PLACING:
+			_cancel_current_action()
+	
+	get_tree().paused = not get_tree().paused
+	status_label.text = "PAUSED - press P or Resume" if get_tree().paused else "Youre back!"
+	_refresh_hud()
+
+func _toggle_speed() -> void:
+	if _run_finished() or get_tree().paused:
+		return
+	
+	Engine.time_scale = 2.0 if is_equal_approx(Engine.time_scale, 1.0) else 1.0
+	status_label.text = "Simulation speed: x%d" % [int(Engine.time_scale)]
 	_refresh_hud()

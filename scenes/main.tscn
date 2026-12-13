@@ -16,10 +16,12 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
 [node name="Main" type="Node2D" unique_id=1219172253]
+process_mode = 3
 script = ExtResource("1_0wfyh")
 
 [node name="Board" type="Node2D" parent="." unique_id=1585998792]
 unique_name_in_owner = true
+process_mode = 1
 script = ExtResource("1_o5qli")
 
 [node name="Towers" type="Node2D" parent="Board" unique_id=81738020]
@@ -31,6 +33,7 @@ script = ExtResource("1_o5qli")
 [node name="Effects" type="Node2D" parent="Board" unique_id=1876711999]
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=929810476]
+process_mode = 3
 
 [node name="Title" type="Label" parent="HUD" unique_id=822901845]
 offset_left = 28.0
@@ -60,7 +63,7 @@ text = "BUY MANGO - 20 JUICE"
 [node name="StatusLabel" type="Label" parent="HUD" unique_id=1010629034]
 offset_left = 28.0
 offset_top = 604.0
-offset_right = 1228.0
+offset_right = 923.0
 offset_bottom = 640.0
 theme_override_font_sizes/font_size = 20
 text = "Buy a mango to start"
@@ -109,6 +112,21 @@ offset_bottom = 86.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 25
 text = "START WAVE 1"
+
+[node name="PauseButton" type="Button" parent="HUD" unique_id=24133680]
+offset_left = 966.0
+offset_top = 600.0
+offset_right = 1086.0
+offset_bottom = 642.0
+text = "PAUSE (P)"
+
+[node name="SpeedButton" type="Button" parent="HUD" unique_id=1379638624]
+offset_left = 1096.0
+offset_top = 600.0
+offset_right = 1235.0
+offset_bottom = 642.0
+focus_mode = 0
+text = "SPEED x2 (F)"
 
 [node name="EndOverlay" type="ColorRect" parent="HUD" unique_id=1885539259]
 offset_right = 1280.0
