@@ -10,7 +10,7 @@ What it is:
 
 ## How to use
 
-- Just open up the demo link here: 
+- Just open up the demo link here: https://mustardmustard.itch.io/mangodefense
 
 -> Or alternatively:
     Open Godot 4
@@ -21,6 +21,11 @@ What it is:
 
 The Controls are really  simple:
 Click the Buy button and LMB on an empty slot to plant a mango (RMB or Esc to cancel), LMB drag a mango onto an empty slot to move it or onto a matching mango to merge it, Shift+LMB or hover and press X to sell a mango for half its juice, click Start Wave when ur ready, P to pause, F to toggle 2x speed, and R to restart when a run like finishes
+
+<img width="531" height="315" alt="Bog3" src="https://github.com/user-attachments/assets/c72bad87-477d-4568-a9be-7cd5e1c22370" />
+<img width="1260" height="788" alt="Bog2" src="https://github.com/user-attachments/assets/6f49c4ea-6549-4117-9f4d-6a982bcaa959" />
+<img width="1291" height="725" alt="Bog1" src="https://github.com/user-attachments/assets/bff6b991-5a0c-4128-b934-52c2d0055aed" />
+
 
 ## Gameplay
 
