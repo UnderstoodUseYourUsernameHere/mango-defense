@@ -413,6 +413,7 @@ func spawn_pest(
 func _on_pest_defeated(pest: Pest, reward: int) -> void:
 	active_pests.erase(pest)
 	_spawn_combat_burst(pest.position, pest.body_color(), 0.65)
+	_show_juice_reward(pest.position, reward)
 	pest_defeated.emit(reward, pest.lane)
 
 func _on_pest_escaped(pest: Pest) -> void:
@@ -602,5 +603,12 @@ func sell_tower(slot: Vector2i) -> int:
 	tower.queue_free()
 	
 	_spawn_combat_burst(old_position, old_color, 0.35)
+	_show_juice_reward(old_position, refund)
 	queue_redraw()
 	return refund
+
+func _show_juice_reward(at: Vector2, amount: int) -> void:
+	var text: JuiceFloatText = JuiceFloatText.new()
+	text.amount = amount
+	text.position = at + Vector2(0.0, -31.0)
+	effects_root.add_child(text)
