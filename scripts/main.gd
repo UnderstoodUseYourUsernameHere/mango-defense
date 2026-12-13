@@ -98,6 +98,13 @@ func _handle_key(key: InputEventKey) -> void:
 			_restart_run()
 		return
 	
+	if key.keycode == KEY_X:
+		if mode == Mode.IDLE:
+			_sell_at_slot(
+				board.slot_at_world_position(get_global_mouse_position())
+			)
+		return
+	
 	if OS.is_debug_build() and key.keycode == KEY_K:
 		for pest in board.active_pests.duplicate():
 			pest.take_damage(pest.health)
@@ -152,7 +159,11 @@ func _handle_mouse_button(click: InputEventMouseButton) -> void:
 			Mode.PLACING:
 				_try_place(board.slot_at_world_position(get_global_mouse_position()))
 			Mode.IDLE:
-				_try_start_drag(board.slot_at_world_position(get_global_mouse_position()))
+				var clicked_slot: Vector2i = board.slot_at_world_position(get_global_mouse_position())
+				if click.shift_pressed:
+					_sell_at_slot(clicked_slot)
+				else:
+					_try_start_drag(clicked_slot)
 
 func _try_place(slot: Vector2i) -> void:
 	if juice < BUY_COST:
@@ -497,4 +508,18 @@ func _complete_wave() -> void:
 	
 	run_phase = RunPhase.PREP
 	status_label.text = "Wave %d survived! +%d juice! Rearrange your stuff before the next wave" % [completed_number, WAVE_CLEAR_BONUS]
+	_refresh_hud()
+
+func _sell_at_slot(slot: Vector2i) -> void:
+	if _run_finished() or mode != Mode.IDLE:
+		return
+	
+	var refund: int = board.sell_tower(slot)
+	
+	if refund == 0:
+		return
+	
+	juice += refund
+	status_label.text = "Sold mango for %d juice" % refund
+	_update_previews(get_global_mouse_position())
 	_refresh_hud()

@@ -27,6 +27,8 @@ const SLOT_STEP: Vector2 = Vector2(120.0, 150.0)
 const SLOT_SIZE: Vector2 = Vector2(94.0, 94.0)
 const INVALID_SLOT: Vector2i = Vector2i(-1, -1)
 
+const REFUND_BY_TIER: Array[int] = [10, 20, 40]
+
 var towers_by_slot: Dictionary = {}
 var active_pests: Array[Pest] = []
 var active_projectiles: Array[JuiceProjectile] = []
@@ -584,3 +586,21 @@ func set_tank_health(current: int, maximum: int) -> void:
 	
 	tank_health = next_health
 	queue_redraw()
+
+func sell_tower(slot: Vector2i) -> int:
+	var tower: MangoTower = get_tower(slot)
+	
+	if tower == null:
+		return 0 
+	
+	var refund: int = REFUND_BY_TIER[tower.tier]
+	var old_position: Vector2 = tower.position
+	var old_color: Color = tower.data()["skin"]
+	
+	towers_by_slot.erase(slot)
+	tower.cancel_pop()
+	tower.queue_free()
+	
+	_spawn_combat_burst(old_position, old_color, 0.35)
+	queue_redraw()
+	return refund
