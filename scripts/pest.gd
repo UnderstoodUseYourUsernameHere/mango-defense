@@ -60,6 +60,10 @@ var hit_flash: float = 0.0:
 		hit_flash = value
 		queue_redraw()
 var _hit_tween: Tween = null
+var _walk_phase: float = 0.0
+var hit_squish: Vector2 = Vector2.ONE
+var hit_nudge: float = 0.0
+var _squish_tween: Tween = null
 
 func configure(pest_kind: Kind, lane_index: int) -> void:
 	kind = pest_kind
@@ -75,6 +79,7 @@ func configure(pest_kind: Kind, lane_index: int) -> void:
 	alive = true
 
 func _ready() -> void:
+	_walk_phase = randf() * TAU
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
@@ -82,6 +87,8 @@ func _physics_process(delta: float) -> void:
 		return
 	
 	position.x -= speed * delta
+	_walk_phase += delta * (speed * 0.14)
+	queue_redraw()
 	
 	if position.x <= ESCAPE_X:
 		alive = false
@@ -90,16 +97,35 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var body: Color = body_color()
+	var hop: float = -absf(sin(_walk_phase)) * (5.0 if kind == Kind.FAST else 3.0)
+	var tilt: float = sin(_walk_phase) * (0.09 if kind == Kind.FAST else 0.05)
 	
-	draw_circle(Vector2(3.0, 4.0), radius + 4.0, Color("#0c2025"))
+	draw_circle(
+		Vector2(2.0, radius * 0.25 + 4.0),
+		radius * 0.96,
+		Color(0.04, 0.11, 0.13, 0.65)
+	)
+	draw_set_transform(Vector2(hit_nudge, hop), tilt, hit_squish)
+	
+	var stride: float = sin(_walk_phase) * 5.0
+	draw_circle(Vector2(-radius * 0.45 + stride, radius * 0.72), 4.5, body.darkened(0.35))
+	draw_circle(Vector2(radius * 0.35 - stride, radius * 0.72), 4.5, body.darkened(0.35))
+	
 	draw_circle(Vector2.ZERO, radius, body)
+	draw_circle(Vector2(-radius * 0.28, -radius * 0.32), radius * 0.30, Color(1.0, 1.0, 1.0, 0.18))
 	
 	if kind == Kind.FAST:
 		draw_line(
 			Vector2(10.0, -13.0),
-			Vector2(30.0, -27.0),
+			Vector2(31.0, -27.0),
 			Color("#efd3f5"),
 			4.0
+		)
+		draw_line(
+			Vector2(14.0, -4.0),
+			Vector2(34.0, -10.0),
+			Color("#efd3f5"),
+			3.0
 		)
 	elif kind == Kind.TANK:
 		draw_arc(
@@ -110,6 +136,15 @@ func _draw() -> void:
 			32,
 			Color("#c4d9ee"),
 			4.0
+		)
+		draw_arc(
+			Vector2(4.0, 0.0),
+			radius * 0.65,
+			-1.1,
+			1.1,
+			16,
+			Color("#a7c4e3"),
+			3.0
 		)
 	elif kind == Kind.BOSS:
 		draw_arc(
@@ -140,8 +175,15 @@ func _draw() -> void:
 			5.0
 		)
 	
-	draw_circle(Vector2(-8.0, -5.0), 3.0, Color("#17252b"))
-	draw_circle(Vector2(-8.0, 6.0), 3.0, Color("#17252b"))
+	if hit_flash > 0.25:
+		draw_line(Vector2(-12.0, -9.0), Vector2(-5.0, -5.0), Color("#17252b"), 2.5)
+		draw_line(Vector2(-12.0, -1.0), Vector2(-5.0, -5.0), Color("#17252b"), 2.5)
+		draw_line(Vector2(-12.0, 3.0), Vector2(-5.0, 7.0), Color("#17252b"), 2.5)
+		draw_line(Vector2(-12.0, 11.0), Vector2(-5.0, 7.0), Color("#17252b"), 2.5)
+	else:
+		draw_circle(Vector2(-8.0, -5.0), 3.3, Color("#17252b"))
+		draw_circle(Vector2(-8.0, 6.0), 3.3, Color("#17252b"))
+		draw_line(Vector2(-13.0, -11.0), Vector2(-4.0, -8.0), Color("#17252b"), 2.0)
 	
 	if hit_flash > 0.0:
 		draw_circle(
@@ -150,10 +192,12 @@ func _draw() -> void:
 			Color(1.0, 1.0, 1.0, hit_flash * 0.75)
 		)
 	
-	var bar_width: float = 66.0 if kind == Kind.BOSS else 48.0
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	
+	var bar_width: float = 66.0 if kind == Kind.BOSS else 40.0
 	var bar_back: Rect2 = Rect2(
 		-bar_width * 0.5,
-		-radius - 17.0,
+		-radius - 19.0,
 		bar_width,
 		6.0
 	)
@@ -190,3 +234,11 @@ func take_damage(amount: int) -> void:
 	hit_flash = 1.0
 	_hit_tween = create_tween()
 	_hit_tween.tween_property(self, "hit_flash", 0.0, 0.15)
+	if _squish_tween != null and _squish_tween.is_valid():
+		_squish_tween.kill()
+	
+	hit_squish = Vector2(0.76, 1.24)
+	hit_nudge = 5.0
+	_squish_tween = create_tween()
+	_squish_tween.tween_property(self, "hit_squish", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_squish_tween.parallel().tween_property(self, "hit_nudge", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

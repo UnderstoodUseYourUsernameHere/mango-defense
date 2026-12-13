@@ -413,6 +413,17 @@ func spawn_pest(
 func _on_pest_defeated(pest: Pest, reward: int) -> void:
 	active_pests.erase(pest)
 	_spawn_combat_burst(pest.position, pest.body_color(), 0.65)
+	_spawn_juice_splash(
+		pest.position,
+		pest.body_color(),
+		0.0,
+		PI,
+		12 if pest.kind == Pest.Kind.BOSS else 8,
+		72.0 if pest.kind == Pest.Kind.BOSS else 52.0,
+		6.5,
+		46.0 if pest.kind == Pest.Kind.BOSS else 30.0,
+		0.34
+	)
 	_show_juice_reward(pest.position, reward)
 	pest_defeated.emit(reward, pest.lane)
 
@@ -499,6 +510,8 @@ func fire_projectile(tower: MangoTower) -> void:
 		tower.data()
 	)
 	active_projectiles.append(projectile)
+	var muzzle_pos: Vector2 = tower.position + Vector2(32.0, 6.0)
+	_spawn_juice_splash(muzzle_pos, tower.data()["skin"], 0.0, 0.55, 6, 40.0, 4.2, 18.0, 0.20)
 
 func _recycle_projectile(projectile: JuiceProjectile) -> void:
 	if not projectile.active:
@@ -557,8 +570,30 @@ func _apply_projectile_hit(
 	else:
 		primary.take_damage(projectile.damage)
 	
-	var burst_size: float = 0.45 if projectile.splash_radius > 0.0 else 0.22
-	_spawn_combat_burst(impact_position, projectile.tint, burst_size)
+	if projectile.splash_radius > 0.0:
+		_spawn_juice_splash(
+			impact_position,
+			projectile.tint,
+			0.0,
+			PI,
+			14,
+			projectile.splash_radius * 0.95,
+			6.5,
+			projectile.splash_radius,
+			0.34
+		)
+	else:
+		_spawn_juice_splash(
+			impact_position,
+			projectile.tint,
+			0.0,
+			1.15,
+			7,
+			46.0,
+			4.8,
+			22.0,
+			0.24
+		)
 
 func _spawn_combat_burst(
 	at: Vector2,
@@ -612,3 +647,26 @@ func _show_juice_reward(at: Vector2, amount: int) -> void:
 	text.amount = amount
 	text.position = at + Vector2(0.0, -31.0)
 	effects_root.add_child(text)
+
+func _spawn_juice_splash(
+	at: Vector2,
+	color: Color,
+	direction: float,
+	spread: float,
+	count: int,
+	distance: float,
+	size: float,
+	ring_radius: float,
+	lifetime: float
+) -> void:
+	var splash: JuiceSplash = JuiceSplash.new()
+	splash.position = at
+	splash.color = color
+	splash.direction = direction
+	splash.spread = spread
+	splash.droplet_count = count
+	splash.max_distance = distance
+	splash.droplet_size = size
+	splash.ring_radius = ring_radius
+	splash.lifetime = lifetime
+	effects_root.add_child(splash)
