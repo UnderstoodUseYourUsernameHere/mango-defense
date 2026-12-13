@@ -247,7 +247,7 @@ func _draw() -> void:
 		var pulse_x: float = 224.0 - fmod(_anim_time * 32.0 + float(row) * 11.0, 28.0)
 		draw_circle(Vector2(pulse_x, y), 5.0, Color(1.0, 0.96, 0.72, 0.65))
 		draw_circle(Vector2(202.0, y), 16.0, Color("#e6a54e"))
-		draw_circle(Vector2(202.0, y), 7.0, Color("#ff0af"))
+		draw_circle(Vector2(202.0, y), 7.0, Color("#fff0af"))
 		
 		for col in range(COLUMN_COUNT):
 			var slot: Vector2i = Vector2i(col, row)
