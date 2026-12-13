@@ -13,12 +13,45 @@ enum RunPhase { PREP, SPAWNING, CLEANUP, WON, LOST }
 @onready var result_label: Label = $HUD/EndOverlay/EndPanel/ResultLabel
 @onready var summary_label: Label = $HUD/EndOverlay/EndPanel/SummaryLabel
 @onready var restart_button: Button = $HUD/EndOverlay/EndPanel/RestartButton
+@onready var wave_label: Label = $HUD/WaveLabel
+@onready var wave_detail_label: Label = $HUD/WaveDetailLabel
+@onready var start_wave_button: Button = $HUD/StartWaveButton
 
 const BUY_COST: int = 20
 const STARTING_JUICE: int = 60
 const MAX_TANK_HP: int = 15
+const PASSIVE_JUICE_PER_SECOND: float = 1.0
+const WAVE_CLEAR_BONUS: int = 20
+const CLEAR_DELAY: float = 0.6
 const DEBUG_JUICE_GRANT: int = 100
 const DRAG_SCALE := 1.15
+
+const WAVES: Array[Dictionary] = [
+	{
+		"name": "FIRST ADDICTING SIP",
+		"lanes": "012012",
+		"types": "NNNNNN",
+		"gap": 1.10,
+	},
+	{
+		"name": "FASTER FRUITS",
+		"lanes": "02110212",
+		"types": "NNFNFNNF",
+		"gap": 0.95,
+	},
+	{
+		"name": "THICKER SKINNED BASTARDS",
+		"lanes": "012201210",
+		"types": "NNTNFNFNT",
+		"gap": 0.95,
+	},
+	{
+		"name": "LAST SQUEEZE",
+		"lanes": "1220211202",
+		"types": "FFTFTNFTTB",
+		"gap": 0.85
+	},
+]
 
 var juice: int = STARTING_JUICE
 var mode: Mode = Mode.IDLE
@@ -28,6 +61,11 @@ var run_phase: RunPhase = RunPhase.PREP
 var tank_hp: int = MAX_TANK_HP
 var defeated_count: int = 0
 var leaked_count: int = 0
+var wave_index: int = 0
+var spawn_index: int = 0
+var spawn_timer: float = 0.0
+var clear_timer: float = CLEAR_DELAY
+var passive_fraction: float = 0.0
 
 func _ready() -> void:
 	buy_button.pressed.connect(_on_buy_button_pressed)
@@ -36,6 +74,7 @@ func _ready() -> void:
 	restart_button.pressed.connect(_restart_run)
 	board.set_tank_health(tank_hp, MAX_TANK_HP)
 	end_overlay.hide()
+	start_wave_button.pressed.connect(_on_start_wave_pressed)
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -57,6 +96,11 @@ func _handle_key(key: InputEventKey) -> void:
 	if _run_finished():
 		if key.keycode == KEY_R:
 			_restart_run()
+		return
+	
+	if OS.is_debug_build() and key.keycode == KEY_K:
+		for pest in board.active_pests.duplicate():
+			pest.take_damage(pest.health)
 		return
 	
 	if OS.is_debug_build() and key.keycode in [KEY_U, KEY_I, KEY_O]:
@@ -187,6 +231,40 @@ func _refresh_hud() -> void:
 	else:
 		buy_button.text = "BUY MANGO - %d JUICE" % BUY_COST
 	buy_button.disabled = (_run_finished() or mode == Mode.DRAGGING or (juice < BUY_COST and mode != Mode.PLACING))
+	
+	var shown_index: int = mini(wave_index, WAVES.size() - 1)
+	var shown_plan: Dictionary = WAVES[shown_index]
+	
+	wave_label.text = "WAVE %d/%d - %s" % [
+		shown_index + 1,
+		WAVES.size(),
+		shown_plan["name"]
+	]
+	
+	match run_phase:
+		RunPhase.PREP:
+			var types: String = str(shown_plan["types"])
+			wave_detail_label.text = "NEXT: %d   F%d / T%d / B%d" % [
+				types.length(),
+				types.count("F"),
+				types.count("T"),
+				types.count("B")
+			]
+			start_wave_button.text = "START WAVE %d" % [wave_index + 1]
+		RunPhase.SPAWNING, RunPhase.CLEANUP:
+			var remaining_spawns: int = str(shown_plan["lanes"]).length() - spawn_index
+			wave_detail_label.text = "ON FIELD: %d   TO SPAWN: %d" % [
+				board.active_pests.size(),
+				remaining_spawns
+			]
+			start_wave_button.text = "WAVE RUNNING"
+		_:
+			wave_detail_label.text = "RUN COMPLETE" if run_phase == RunPhase.WON else "TANK LOST"
+			start_wave_button.text = "RUN ENDED"
+	start_wave_button.disabled = (
+		run_phase != RunPhase.PREP
+		or mode != Mode.IDLE
+	)
 
 func _try_start_drag(slot: Vector2i) -> void:
 	var tower: MangoTower = board.pick_up_tower(slot)
@@ -324,3 +402,99 @@ func _restart_run() -> void:
 	
 	if tree.reload_current_scene() != OK:
 		push_error("Couldnt restart the current scene?!")
+
+func _process(delta: float) -> void:
+	if run_phase != RunPhase.SPAWNING and run_phase != RunPhase.CLEANUP:
+		return
+	
+	passive_fraction += delta * PASSIVE_JUICE_PER_SECOND
+	
+	if passive_fraction >= 1.0:
+		var gained: int = int(passive_fraction)
+		passive_fraction -= float(gained)
+		juice += gained
+		_refresh_hud()
+	_tick_wave(delta)
+
+func _on_start_wave_pressed() -> void:
+	if _run_finished() or run_phase != RunPhase.PREP or mode != Mode.IDLE:
+		return
+	
+	var plan: Dictionary = WAVES[wave_index]
+	var lanes: String = str(plan["lanes"])
+	var types: String = str(plan["types"])
+	
+	if lanes.is_empty() or lanes.length() != types.length():
+		push_error("Wave %d has mismatched lane/type data!" % [wave_index + 1])
+		return
+	
+	for i in range(lanes.length()):
+		if not "012".contains(lanes.substr(i, 1)) or not "NFTB".contains(types.substr(i, 1)):
+			push_error("Wave %d contains an INVALID spawn code, fix it NOW" % [wave_index + 1])
+			return
+	
+	run_phase = RunPhase.SPAWNING
+	spawn_index = 0
+	spawn_timer = 0.15
+	clear_timer = CLEAR_DELAY
+	status_label.text = "Wave %d: %s!" % [wave_index + 1, plan["name"]]
+	_refresh_hud()
+
+func _tick_wave(delta: float) -> void:
+	match run_phase:
+		RunPhase.SPAWNING:
+			spawn_timer -= delta
+			
+			if spawn_timer <= 0.0:
+				_spawn_next_pest()
+				
+				if run_phase == RunPhase.SPAWNING:
+					spawn_timer = float(WAVES[wave_index]["gap"])
+		RunPhase.CLEANUP:
+			if not board.active_pests.is_empty():
+				clear_timer = CLEAR_DELAY
+				return
+			
+			clear_timer -= delta
+			
+			if clear_timer <= 0.0:
+				_complete_wave()
+
+func _spawn_next_pest() -> void:
+	var plan: Dictionary = WAVES[wave_index]
+	var lane_codes: String = str(plan["lanes"])
+	var kind_codes: String = str(plan["types"])
+	
+	var lane: int = int(lane_codes.substr(spawn_index, 1))
+	var kind_code: String = kind_codes.substr(spawn_index, 1)
+	var kind: Pest.Kind = Pest.Kind.NORMAL
+	
+	match kind_code:
+		"F":
+			kind = Pest.Kind.FAST
+		"T":
+			kind = Pest.Kind.TANK
+		"B":
+			kind = Pest.Kind.BOSS
+	
+	board.spawn_pest(lane, kind)
+	spawn_index += 1
+	
+	if spawn_index == lane_codes.length():
+		run_phase = RunPhase.CLEANUP
+		clear_timer = CLEAR_DELAY
+	
+	_refresh_hud()
+
+func _complete_wave() -> void:
+	juice += WAVE_CLEAR_BONUS
+	var completed_number: int = wave_index + 1
+	wave_index += 1
+	
+	if wave_index == WAVES.size():
+		_end_run(true)
+		return
+	
+	run_phase = RunPhase.PREP
+	status_label.text = "Wave %d survived! +%d juice! Rearrange your stuff before the next wave" % [completed_number, WAVE_CLEAR_BONUS]
+	_refresh_hud()

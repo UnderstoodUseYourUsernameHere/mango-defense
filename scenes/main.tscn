@@ -74,10 +74,11 @@ text = "BUY the damn mango and click to place, drag it to move it (boy wonder), 
 
 [node name="InfoLabel" type="Label" parent="HUD" unique_id=215489514]
 offset_left = 440.0
-offset_top = 78.0
-offset_right = 950.0
-offset_bottom = 112.0
+offset_top = 96.0
+offset_right = 1225.0
+offset_bottom = 126.0
 theme_override_colors/font_color = Color(1, 0.84313726, 0.36862746, 1)
+theme_override_font_sizes/font_size = 18
 
 [node name="TankLabel" type="Label" parent="HUD" unique_id=1980427970]
 offset_left = 28.0
@@ -86,6 +87,28 @@ offset_right = 313.0
 offset_bottom = 139.0
 theme_override_font_sizes/font_size = 20
 text = "TANK 15/15"
+
+[node name="WaveLabel" type="Label" parent="HUD" unique_id=695202755]
+offset_left = 440.0
+offset_top = 14.0
+offset_right = 750.0
+offset_bottom = 44.0
+theme_override_font_sizes/font_size = 20
+
+[node name="WaveDetailLabel" type="Label" parent="HUD" unique_id=2107036410]
+offset_left = 440.0
+offset_top = 48.0
+offset_right = 750.0
+offset_bottom = 75.0
+
+[node name="StartWaveButton" type="Button" parent="HUD" unique_id=761500531]
+offset_left = 754.0
+offset_top = 24.0
+offset_right = 934.0
+offset_bottom = 86.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 25
+text = "START WAVE 1"
 
 [node name="EndOverlay" type="ColorRect" parent="HUD" unique_id=1885539259]
 offset_right = 1280.0
